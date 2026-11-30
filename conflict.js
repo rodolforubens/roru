@@ -1,6 +1,6 @@
 // Conflict markers: parsing a conflicted file and rendering the conflict resolver.
-import { esc } from './util.js?v=1935041';
-import { highlighterFor } from './highlight.js?v=1935041';
+import { esc } from './util.js?v=7d79da9';
+import { highlighterFor } from './highlight.js?v=7d79da9';
 
 const CTX = 3; // unchanged lines kept visible around each conflict
 

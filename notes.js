@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=1935041';
-import * as G from './git.js?v=1935041';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=1935041';
-import { openImageViewer, copyImage } from './image-viewer.js?v=1935041';
-import { pickEmoji } from './emoji.js?v=1935041';
-import { toMarkdown } from './markdown.js?v=1935041';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=1935041';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=1935041';
-import { importNotion } from './notion-import.js?v=1935041';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=1935041';
-import { desktop, invoke, isMobile } from './platform.js?v=1935041';
+import * as S from './notes-store.js?v=7d79da9';
+import * as G from './git.js?v=7d79da9';
+import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=7d79da9';
+import { openImageViewer, copyImage } from './image-viewer.js?v=7d79da9';
+import { pickEmoji } from './emoji.js?v=7d79da9';
+import { toMarkdown } from './markdown.js?v=7d79da9';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=7d79da9';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=7d79da9';
+import { importNotion } from './notion-import.js?v=7d79da9';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=7d79da9';
+import { desktop, invoke, isMobile } from './platform.js?v=7d79da9';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -1173,7 +1173,8 @@ async function previewOf(id) {
   if (doc) walk(doc);
   const first = (doc?.content || []).find(b => b.type !== 'paragraph' || b.content?.some(x => x.type !== 'text' || x.text.trim()));
   const start = first?.type === 'paragraph' ? first.content.find(x => x.type !== 'text' || x.text.trim()) : first;
-  const lead = !!cover && (start?.type === 'image' || start?.type === 'embed');
+  // (the picture the text starts with: an embed without one, like a post on X, leaves a later picture out)
+  const lead = !!cover && (start?.type === 'image' ? start.attrs?.src === cover : start?.type === 'embed' && embedOf(start.attrs?.url)?.thumb === cover);
   const text = parts.join('').replace(/\s+/g, ' ').trim();
   const p = { updated: stamp, cover, images, lead, text: text.length > 220 ? `${text.slice(0, 219).trimEnd()}…` : text, full: text };
   previews.set(id, p);

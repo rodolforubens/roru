@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=1935041';
-import * as G from './git.js?v=1935041';
-import { esc, icon, folderName, store } from './util.js?v=1935041';
-import { desktop } from './platform.js?v=1935041';
-import { localPath, sharedPath } from './projects.js?v=1935041';
-import { pickEmoji } from './emoji.js?v=1935041';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=1935041';
+import * as S from './notes-store.js?v=7d79da9';
+import * as G from './git.js?v=7d79da9';
+import { esc, icon, folderName, store } from './util.js?v=7d79da9';
+import { desktop } from './platform.js?v=7d79da9';
+import { localPath, sharedPath } from './projects.js?v=7d79da9';
+import { pickEmoji } from './emoji.js?v=7d79da9';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=7d79da9';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -724,7 +724,7 @@ function paint(c) {
     fillGallery(c, notes);
   } else {
     body.innerHTML = boardHtml(col, view, notes, c.editCard);
-    if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, notes, view.preview === 'large');
+    if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, notes, !!PREVIEWS[view.preview]);
     if (view.stretch) showGaps(c);
   }
   // (a table, board or gallery the search left empty says so)
@@ -971,9 +971,11 @@ function showGaps(c) {
 }
 
 // The start of the items' text, shown on the post-its of a stretched board and on the cards of a
-// board with a content preview (as each page is read). A large preview also shows the page's first
-// picture (not on post-its: the CSS leaves it out there).
-const snippets = new Map(); // id -> { updated, cover, text }
+// board with a content preview (as each page is read). With a preview (`cover`), the picture a
+// page's text starts with shows too (`lead`, not a picture further down): the CSS puts it by the
+// preview's size, as a thumbnail beside the title (small), a banner over the card (large) or the
+// upper part of a post-it.
+const snippets = new Map(); // id -> { updated, cover, lead, text }
 function fillSnippets(c, notes, cover) {
   for (const n of notes) {
     if (n.kind === 'database') continue;
@@ -981,7 +983,7 @@ function fillSnippets(c, notes, cover) {
       const card = c.el.querySelector(`.bd-card[data-note="${CSS.escape(n.id)}"]`);
       const el = card?.querySelector('.bd-sx');
       if (el) el.textContent = p?.text || '';
-      if (!cover || !card || !p?.cover || card.querySelector('.bd-cv')) return;
+      if (!cover || !card || !p?.cover || !p.lead || card.querySelector('.bd-cv')) return;
       const img = Object.assign(document.createElement('img'), { className: 'bd-cv', alt: '', loading: 'lazy', draggable: false });
       img.onerror = () => img.remove();
       const url = S.fileUrl(p.cover);
@@ -1098,7 +1100,7 @@ function paintCard(c, id) {
   const col = S.getCollection(S.collectionKey(c.space, c.parent)), view = activeView(col, c), g = groupProp(col, view);
   if (!el || !n || !g || view.type !== 'board' || c.dirty || editing(c.el)) return paint(c);
   el.outerHTML = cardHtml(n, shownOf(col, view, g), view, c.editCard === id);
-  if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, [n], view.preview === 'large');
+  if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, [n], !!PREVIEWS[view.preview]);
   paintSelection(c);
 }
 
@@ -1155,7 +1157,8 @@ function fillGallery(c, notes) {
   }
 }
 
-// How much of the items' content a board's cards show (`preview` of the view; none by default).
+// How much of the items' content a board's cards show (`preview` of the view; none by default): the
+// start of their text, and the picture it starts with (see fillSnippets).
 const PREVIEWS = { small: 'Small', large: 'Large' };
 
 const groupProp = (col, view) => col.schema.find(p => p.id === view.groupBy && p.type === 'select') || col.schema.find(p => p.type === 'select') || null;
@@ -1202,7 +1205,8 @@ function boardHtml(col, view, notes, editId = null) {
   const groups = [...(cardsOf(null).length ? [null] : []), ...g.options];
   const pins = groups.filter(o => pinned.has(o?.id ?? ''));
   // (stretched: the columns share the width, and a wide one shows its cards as post-its, side by side)
-  // (a content preview shows on the cards in columns, not on post-its, which have their own)
+  // (a content preview's text shows on the cards in columns, not on post-its, which have their own;
+  // its picture on both)
   return `<div class="bd ${view.stretch ? 'bd-stretch' : ''} ${PREVIEWS[view.preview] ? `bd-pv-${view.preview}` : ''}">${groups.filter(o => !pinned.has(o?.id ?? '')).map(o => column(o, cardsOf(o?.id ?? null))).join('')}
     <button class="bd-addcol" data-cv="add-group">${icon('plus')}Add a group</button>
     ${pins.length ? `<div class="bd-pinned"><div class="bd-pinned-head">${icon('pin')}Pinned groups</div>

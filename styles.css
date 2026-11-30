@@ -1643,8 +1643,9 @@ html.mobile .gl { --gs: 130px; --gh: 120px; }
 html.mobile .gl-small { --gs: 84px; --gh: 76px; }
 html.mobile .gl-large { --gs: 240px; --gh: 200px; }
 
-/* a board's content preview: the start of each item's text on its card (a large one: more of it,
-   under the page's first picture); post-its (below) keep their own and show no picture */
+/* a board's content preview: the start of each item's text on its card (a large one: more of it),
+   and the picture the text starts with (`.bd-cv`): a small one beside the title, a large one as a
+   banner over the card; post-its (below) keep their own text and show the picture in their upper part */
 .bd-cv { display: none; }
 .bd-pv-small .bd-sx, .bd-pv-large .bd-sx {
   display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
@@ -1656,6 +1657,15 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
 .bd-pv-large .bd-cv {
   display: block; width: calc(100% + 20px); max-height: 180px; margin: -8px -10px 2px; object-fit: cover;
   border-radius: 7px 7px 0 0; background: var(--bg-3);
+}
+/* (small: the title, or the box it is typed in, beside the picture; the rest under both, the whole width) */
+.bd-pv-small .bd-card:has(> .bd-cv) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+.bd-pv-small .bd-card:has(> .bd-cv) > * { grid-column: 1 / -1; }
+.bd-pv-small .bd-card:has(> .bd-cv) > :is(.bd-ct, .bd-ct-edit) { grid-row: 1; grid-column: 1; align-self: center; }
+.bd-pv-small .bd-card:has(> .bd-cv) > .bd-cv { grid-row: 1; grid-column: 2; align-self: start; }
+.bd-pv-small .bd-cv {
+  display: block; width: 44px; height: 44px; object-fit: cover;
+  border-radius: 5px; background: var(--bg-3); box-shadow: 0 0 0 1px var(--border);
 }
 
 /* a stretched board: the columns share the width, and one wide enough for two shows its cards as
@@ -1674,9 +1684,16 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
     color: var(--text-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere;
   }
   .bd-stretch .bd-sx:empty { display: none; }
-  .bd-stretch .bd-cv { display: none; }
+  /* (the picture the text starts with fills the upper part, over the title and less of the text) */
+  .bd-stretch .bd-card:has(> .bd-cv) { display: flex; }
+  .bd-stretch .bd-card:has(> .bd-cv) > :is(.bd-ct, .bd-ct-edit) { align-self: auto; }
+  .bd-stretch .bd-cv {
+    display: block; flex: 1 1 0; width: calc(100% + 26px); height: auto; min-height: 72px; margin: -12px -13px 0;
+    object-fit: cover; border-radius: 3px 3px 0 0; background: var(--bg-3); box-shadow: none;
+  }
+  .bd-stretch .bd-card:has(> .bd-cv) .bd-sx { -webkit-line-clamp: 2; }
   /* (only a title: in the middle of the post-it) */
-  .bd-stretch .bd-card:not(:has(.bd-prop, .bd-fields, .bd-sx:not(:empty), .bd-ct-edit)) { justify-content: center; text-align: center; }
+  .bd-stretch .bd-card:not(:has(.bd-prop, .bd-fields, .bd-sx:not(:empty), .bd-ct-edit, .bd-cv)) { justify-content: center; text-align: center; }
   /* (in edit mode, as tall as its fields ask) */
   .bd-stretch .bd-card.bd-editing { aspect-ratio: auto; overflow: visible; }
   .bd-stretch .bd-card.drop-before::before { top: 0; bottom: 0; left: -6px; right: auto; width: 2px; height: auto; }
