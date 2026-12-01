@@ -1,20 +1,20 @@
-import * as G from './git.js?v=a65bed4';
-import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=a65bed4';
-import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=a65bed4';
-import { loadMedia } from './media-diff.js?v=a65bed4';
-import { partialPatch } from './patch.js?v=a65bed4';
-import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=a65bed4';
-import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=a65bed4';
-import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=a65bed4';
-import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=a65bed4';
-import * as P from './projects.js?v=a65bed4';
-import { syncStatus, onSyncStatus } from './mirror.js?v=a65bed4';
-import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=a65bed4';
-import * as S from './notes-store.js?v=a65bed4';
-import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=a65bed4';
-import * as M from './mobile.js?v=a65bed4';
-import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=a65bed4';
-import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems } from './notes.js?v=a65bed4';
+import * as G from './git.js?v=0ee951b';
+import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=0ee951b';
+import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=0ee951b';
+import { loadMedia } from './media-diff.js?v=0ee951b';
+import { partialPatch } from './patch.js?v=0ee951b';
+import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=0ee951b';
+import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=0ee951b';
+import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=0ee951b';
+import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=0ee951b';
+import * as P from './projects.js?v=0ee951b';
+import { syncStatus, onSyncStatus } from './mirror.js?v=0ee951b';
+import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=0ee951b';
+import * as S from './notes-store.js?v=0ee951b';
+import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=0ee951b';
+import * as M from './mobile.js?v=0ee951b';
+import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=0ee951b';
+import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems } from './notes.js?v=0ee951b';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -86,7 +86,10 @@ function tidyItems(items) {
   return items;
 }
 
+// An item with `toggle` ({ on, set }) is a switch: a click flips it and the menu stays open (`html`,
+// if given, draws its label).
 const menuHtml = items => items.map((it, i) => it === '-' ? '<div class="mi-sep"></div>'
+  : it.toggle ? `<div class="mi mi-tg ${it.toggle.on ? 'on' : ''}" data-i="${i}" role="switch" aria-checked="${!!it.toggle.on}"><span class="mi-l">${it.html ?? esc(it.label)}</span><span class="switch"></span></div>`
   : it.items ? `<div class="mi mi-sub ${it.disabled ? 'disabled' : ''}" data-i="${i}"><span class="mi-l">${esc(it.label)}</span>${icon('chevron', 'mi-arrow')}</div>`
   : `<div class="mi ${it.danger ? 'danger' : ''} ${it.disabled ? 'disabled' : ''}" data-i="${i}">${esc(it.label)}</div>`).join('');
 
@@ -113,6 +116,12 @@ function bindMenu(m, items, level) {
     if (!mi || mi.classList.contains('disabled')) return;
     const it = items[+mi.dataset.i];
     if (it.items) return openSub(level, mi, it);
+    if (it.toggle) {
+      it.toggle.on = !it.toggle.on;
+      mi.classList.toggle('on', it.toggle.on);
+      mi.setAttribute('aria-checked', it.toggle.on);
+      return it.toggle.set(it.toggle.on);
+    }
     const r = mi.getBoundingClientRect();
     hideMenu();
     it.run(r);

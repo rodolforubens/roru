@@ -944,6 +944,14 @@ html.web #sb-zoom { display: none; } /* the browser's own zoom there (see zoom.j
 .mi.danger { color: var(--red); }
 .mi.danger:hover { background: var(--red); color: #fff; }
 .mi.disabled { opacity: .4; pointer-events: none; }
+/* a switch in a menu (see menuHtml in app.js): it flips in place, so no accent on hover */
+.mi-tg { display: flex; align-items: center; gap: 14px; }
+.mi-tg:hover { background: var(--hover); color: inherit; }
+.mi-tg.on .switch { background: var(--accent); border-color: var(--accent); }
+.mi-tg.on .switch::after { transform: translateX(14px); background: #fff; }
+.mi-tg .opt { display: inline-flex; align-items: center; gap: 4px; }
+.mi-tg .opt.c-none { --oc: var(--bg-2); }
+.mi-tg .opt .ic { width: 12px; height: 12px; flex: none; }
 .mi-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 
 /* ---------- modal ---------- */

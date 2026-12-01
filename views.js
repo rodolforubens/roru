@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=a65bed4';
-import * as G from './git.js?v=a65bed4';
-import { esc, icon, folderName, store } from './util.js?v=a65bed4';
-import { desktop } from './platform.js?v=a65bed4';
-import { localPath, sharedPath } from './projects.js?v=a65bed4';
-import { pickEmoji } from './emoji.js?v=a65bed4';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=a65bed4';
+import * as S from './notes-store.js?v=0ee951b';
+import * as G from './git.js?v=0ee951b';
+import { esc, icon, folderName, store } from './util.js?v=0ee951b';
+import { desktop } from './platform.js?v=0ee951b';
+import { localPath, sharedPath } from './projects.js?v=0ee951b';
+import { pickEmoji } from './emoji.js?v=0ee951b';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=0ee951b';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1269,6 +1269,24 @@ export function addView(key, type) {
   return v;
 }
 
+// A switch for each property a view can show (not the one a board groups by), drawn like the values
+// on its cards: a chip with the property's icon and name, colored like its first option (if any).
+// They flip without closing the menu.
+function visibilityItems(key, viewId, g) {
+  const viewOf = () => S.getCollection(key).views.find(v => v.id === viewId);
+  return S.getCollection(key).schema.filter(p => p.id !== g?.id).map(p => ({
+    label: p.name,
+    html: `<span class="opt c-${(p.type === 'select' || p.type === 'multi') && p.options[0]?.color || 'none'}">${icon(TYPES[p.type][1])}${esc(p.name)}</span>`,
+    toggle: {
+      on: !viewOf()?.hidden?.includes(p.id),
+      set: on => {
+        const hidden = (viewOf()?.hidden || []).filter(x => x !== p.id);
+        S.updateView(key, viewId, { hidden: on ? hidden : [...hidden, p.id] });
+      },
+    },
+  }));
+}
+
 // `c`: the collection shown (its `ctx`: where, 'inline' in a page's text or 'page' on its own).
 function viewMenu(x, y, key, c) {
   const ctx = c.ctx;
@@ -1287,10 +1305,7 @@ function viewMenu(x, y, key, c) {
     ...(view.type === 'canvas' ? ['-', ...canvasMenuItems(c, key, view, host)] : []),
     ...(view.type === 'gallery' ? ['-', { label: 'Size', items: () => Object.entries(SIZES).map(([m, name]) => ({ label: `${name}${sizeOf(view) === m ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { size: m === 'medium' ? null : m }) })) },
       { label: `Maintain aspect${view.aspect ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { aspect: view.aspect ? null : true }) }] : []),
-    ...((view.type === 'table' || view.type === 'board') && col.schema.length ? ['-', ...col.schema.filter(p => p.id !== g?.id).map(p => {
-      const hidden = view.hidden?.includes(p.id);
-      return { label: `${hidden ? 'Show' : 'Hide'} ${p.name}`, run: () => S.updateView(key, view.id, { hidden: hidden ? view.hidden.filter(x => x !== p.id) : [...(view.hidden || []), p.id] }) };
-    })] : []),
+    ...((view.type === 'table' || view.type === 'board') && col.schema.some(p => p.id !== g?.id) ? ['-', { label: 'Properties visibility', items: () => visibilityItems(key, view.id, g) }] : []),
     '-',
     { label: 'Add a property…', run: () => addProperty(x, y, key) },
     ...(S.isDatabase(key) ? [
