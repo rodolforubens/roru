@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=196f497';
-import * as G from './git.js?v=196f497';
-import { esc, icon, folderName, store } from './util.js?v=196f497';
-import { desktop } from './platform.js?v=196f497';
-import { localPath, sharedPath } from './projects.js?v=196f497';
-import { pickEmoji } from './emoji.js?v=196f497';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=196f497';
+import * as S from './notes-store.js?v=e2e425c';
+import * as G from './git.js?v=e2e425c';
+import { esc, icon, folderName, store } from './util.js?v=e2e425c';
+import { desktop } from './platform.js?v=e2e425c';
+import { localPath, sharedPath } from './projects.js?v=e2e425c';
+import { pickEmoji } from './emoji.js?v=e2e425c';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=e2e425c';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1305,9 +1305,10 @@ function viewMenu(x, y, key, c) {
     ...(view.type === 'canvas' ? ['-', ...canvasMenuItems(c, key, view, host)] : []),
     ...(view.type === 'gallery' ? ['-', { label: 'Size', items: () => Object.entries(SIZES).map(([m, name]) => ({ label: `${name}${sizeOf(view) === m ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { size: m === 'medium' ? null : m }) })) },
       { label: `Maintain aspect${view.aspect ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { aspect: view.aspect ? null : true }) }] : []),
-    ...((view.type === 'table' || view.type === 'board') && col.schema.some(p => p.id !== g?.id) ? ['-', { label: 'Properties visibility', items: () => visibilityItems(key, view.id, g) }] : []),
     '-',
     { label: 'Add a property…', run: () => addProperty(x, y, key) },
+    ...((view.type === 'table' || view.type === 'board') && col.schema.some(p => p.id !== g?.id) ? [{ label: 'Properties visibility', items: () => visibilityItems(key, view.id, g) }] : []),
+    '-',
     ...(S.isDatabase(key) ? [
       { label: 'Open items in', items: () => host.openInMenu(key) },
       { label: 'Open items in focus mode', items: () => Object.entries(FOCUS_OPEN).map(([m, name]) => ({ label: `${name}${focusOpenOf(key) === m ? '  ✓' : ''}`, run: () => S.setFocusOpen(key, m) })) },

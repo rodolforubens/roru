@@ -2,10 +2,10 @@
 // its upstream, local changes, last commit), and fetch/pull for all of them at once.
 // Pulls here are fast-forward only, so they never create merge commits or stop on conflicts:
 // a branch that diverged from its upstream is reported, to be merged or rebased in its tab.
-import * as G from './git.js?v=196f497';
-import * as P from './projects.js?v=196f497';
-import { esc, fmtRelative, icon, folderName, normPath, plural, rememberScroll } from './util.js?v=196f497';
-import { desktop, invoke } from './platform.js?v=196f497';
+import * as G from './git.js?v=e2e425c';
+import * as P from './projects.js?v=e2e425c';
+import { esc, fmtRelative, icon, folderName, normPath, plural, rememberScroll } from './util.js?v=e2e425c';
+import { desktop, invoke } from './platform.js?v=e2e425c';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
