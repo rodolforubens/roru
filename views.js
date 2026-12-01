@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=e2e425c';
-import * as G from './git.js?v=e2e425c';
-import { esc, icon, folderName, store } from './util.js?v=e2e425c';
-import { desktop } from './platform.js?v=e2e425c';
-import { localPath, sharedPath } from './projects.js?v=e2e425c';
-import { pickEmoji } from './emoji.js?v=e2e425c';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=e2e425c';
+import * as S from './notes-store.js?v=4e52da9';
+import * as G from './git.js?v=4e52da9';
+import { esc, icon, folderName, store } from './util.js?v=4e52da9';
+import { desktop } from './platform.js?v=4e52da9';
+import { localPath, sharedPath } from './projects.js?v=4e52da9';
+import { pickEmoji } from './emoji.js?v=4e52da9';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=4e52da9';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1298,10 +1298,6 @@ function viewMenu(x, y, key, c) {
     { label: 'Rename view…', run: async () => { const r = await host.modal({ title: 'Rename view', input: view.name, ok: 'Rename' }); if (r) S.updateView(key, view.id, { name: r.value }); } },
     { label: view.icon ? 'Change icon…' : 'Add icon…', run: r => pickEmoji(r, view.icon, e => S.updateView(key, view.id, { icon: e })) },
     ...(view.type === 'board' && selects.length > 1 ? ['-', { label: 'Group by', items: () => selects.map(p => ({ label: `${p.name}${g?.id === p.id ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { groupBy: p.id }) })) }] : []),
-    // (the columns share the width; wide ones show their cards as post-its, side by side)
-    ...(view.type === 'board' ? ['-', { label: `Stretch the columns${view.stretch ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { stretch: view.stretch ? null : true }) },
-      // (the cards in columns show the start of the item's text; post-its keep their own)
-      { label: 'Card preview', items: () => [['', 'None'], ...Object.entries(PREVIEWS)].map(([m, name]) => ({ label: `${name}${(PREVIEWS[view.preview] ? view.preview : '') === m ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { preview: m || null }) })) }] : []),
     ...(view.type === 'canvas' ? ['-', ...canvasMenuItems(c, key, view, host)] : []),
     ...(view.type === 'gallery' ? ['-', { label: 'Size', items: () => Object.entries(SIZES).map(([m, name]) => ({ label: `${name}${sizeOf(view) === m ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { size: m === 'medium' ? null : m }) })) },
       { label: `Maintain aspect${view.aspect ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { aspect: view.aspect ? null : true }) }] : []),
@@ -1312,7 +1308,12 @@ function viewMenu(x, y, key, c) {
     ...(S.isDatabase(key) ? [
       { label: 'Open items in', items: () => host.openInMenu(key) },
       { label: 'Open items in focus mode', items: () => Object.entries(FOCUS_OPEN).map(([m, name]) => ({ label: `${name}${focusOpenOf(key) === m ? '  ✓' : ''}`, run: () => S.setFocusOpen(key, m) })) },
+      '-',
     ] : []),
+    // (the columns share the width; wide ones show their cards as post-its, side by side)
+    ...(view.type === 'board' ? [{ label: `Stretch the columns${view.stretch ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { stretch: view.stretch ? null : true }) },
+      // (the cards in columns show the start of the item's text; post-its keep their own)
+      { label: 'Card preview', items: () => [['', 'None'], ...Object.entries(PREVIEWS)].map(([m, name]) => ({ label: `${name}${(PREVIEWS[view.preview] ? view.preview : '') === m ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { preview: m || null }) })) }] : []),
     { label: c.focused ? 'Leave the focus mode  (Esc)' : `Focus mode${desktop ? '  (F11)' : ''}`, run: () => setFocused(c, !c.focused) },
     // (this view alone on the project's dashboard)
     ...(S.isDatabase(key) ? host.homeItems(key, view.id) : []),
