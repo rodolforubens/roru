@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=0ee951b';
-import * as G from './git.js?v=0ee951b';
-import { esc, icon, folderName, store } from './util.js?v=0ee951b';
-import { desktop } from './platform.js?v=0ee951b';
-import { localPath, sharedPath } from './projects.js?v=0ee951b';
-import { pickEmoji } from './emoji.js?v=0ee951b';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=0ee951b';
+import * as S from './notes-store.js?v=196f497';
+import * as G from './git.js?v=196f497';
+import { esc, icon, folderName, store } from './util.js?v=196f497';
+import { desktop } from './platform.js?v=196f497';
+import { localPath, sharedPath } from './projects.js?v=196f497';
+import { pickEmoji } from './emoji.js?v=196f497';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=196f497';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1297,7 +1297,7 @@ function viewMenu(x, y, key, c) {
   host.showMenu(x, y, [
     { label: 'Rename view…', run: async () => { const r = await host.modal({ title: 'Rename view', input: view.name, ok: 'Rename' }); if (r) S.updateView(key, view.id, { name: r.value }); } },
     { label: view.icon ? 'Change icon…' : 'Add icon…', run: r => pickEmoji(r, view.icon, e => S.updateView(key, view.id, { icon: e })) },
-    ...(view.type === 'board' && selects.length > 1 ? ['-', ...selects.map(p => ({ label: `Group by ${p.name}${g?.id === p.id ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { groupBy: p.id }) }))] : []),
+    ...(view.type === 'board' && selects.length > 1 ? ['-', { label: 'Group by', items: () => selects.map(p => ({ label: `${p.name}${g?.id === p.id ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { groupBy: p.id }) })) }] : []),
     // (the columns share the width; wide ones show their cards as post-its, side by side)
     ...(view.type === 'board' ? ['-', { label: `Stretch the columns${view.stretch ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { stretch: view.stretch ? null : true }) },
       // (the cards in columns show the start of the item's text; post-its keep their own)
