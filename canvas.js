@@ -11,8 +11,8 @@
 // copy hides the item. Delete deletes what is selected (items to the trash, after a prompt), and F
 // frames it. The wheel zooms it (Ctrl + wheel moves it, or the other way around), a pinch too.
 // Where the canvas is looked at (moved and zoomed) is kept on this device only.
-import * as S from './notes-store.js?v=7d79da9';
-import { esc, icon, store, glider, plural } from './util.js?v=7d79da9';
+import * as S from './notes-store.js?v=a65bed4';
+import { esc, icon, store, glider, plural } from './util.js?v=a65bed4';
 
 const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
 const clone = v => JSON.parse(JSON.stringify(v ?? null));
@@ -656,7 +656,7 @@ export function mountCanvas(body, c, { key, view, items, host, repaint, focus = 
     const finish = (save, keys = false) => {
       if (done) return;
       done = true;
-      const v = item ? ta.value.replace(/\s+/g, ' ').trim() : ta.value.replace(/\s+$/, '');
+      const v = item ? ta.value.replace(/[^\S\n]+/g, ' ').trim() : ta.value.replace(/\s+$/, '');
       ta.blur(); // (drawings wait while it has the focus)
       // a new text left empty goes away
       if (fresh && !v.trim()) {
@@ -670,7 +670,8 @@ export function mountCanvas(body, c, { key, view, items, host, repaint, focus = 
     ta.addEventListener('input', grow);
     ta.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Enter' && (item || !e.shiftKey)) { e.preventDefault(); finish(true, true); }
+      // (Shift+Enter breaks the line, in an item's title too)
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true, true); }
       else if (e.key === 'Escape') { e.preventDefault(); finish(false, true); }
     });
     ta.addEventListener('blur', () => finish(true));

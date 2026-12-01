@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=7d79da9';
-import * as G from './git.js?v=7d79da9';
-import { esc, icon, folderName, store } from './util.js?v=7d79da9';
-import { desktop } from './platform.js?v=7d79da9';
-import { localPath, sharedPath } from './projects.js?v=7d79da9';
-import { pickEmoji } from './emoji.js?v=7d79da9';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=7d79da9';
+import * as S from './notes-store.js?v=a65bed4';
+import * as G from './git.js?v=a65bed4';
+import { esc, icon, folderName, store } from './util.js?v=a65bed4';
+import { desktop } from './platform.js?v=a65bed4';
+import { localPath, sharedPath } from './projects.js?v=a65bed4';
+import { pickEmoji } from './emoji.js?v=a65bed4';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=a65bed4';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -997,7 +997,8 @@ function fillSnippets(c, notes, cover) {
   }
 }
 
-// The pencil of a card: its title is edited right there (Enter or leaving it saves, Escape doesn't).
+// The pencil of a card: its title is edited right there (Enter or leaving it saves, Escape doesn't,
+// Shift+Enter breaks the line).
 // With `done(how, text)` ('enter', 'escape' or 'blur'), that decides instead (see typeTitle).
 function renameCard(card, id, done = null) {
   const t = card?.querySelector('.bd-ct, .gl-ct');
@@ -1020,7 +1021,8 @@ function renameCard(card, id, done = null) {
   input.addEventListener('input', fit);
   input.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); finish('enter'); }
+    // (Shift+Enter breaks the line instead: the textarea takes it)
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish('enter'); }
     else if (e.key === 'Escape') { e.preventDefault(); finish('escape'); }
   });
   // (not when the window loses the focus: the typing goes on when it comes back)

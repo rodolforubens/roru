@@ -1565,7 +1565,7 @@ body:has(.cv-focus) #peek.side:not([hidden]) { position: fixed; }
 .bd-card.dragging { opacity: .4; }
 .bd-card.drop-before::before { content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 2px; border-radius: 1px; background: var(--accent); }
 .bd-col.drop-end .bd-cards::after { content: ""; height: 2px; border-radius: 1px; background: var(--accent); }
-.bd-ct { font-weight: 500; overflow-wrap: anywhere; }
+.bd-ct { font-weight: 500; overflow-wrap: anywhere; white-space: pre-line; }
 .bd-ct.untitled { color: var(--text-3); }
 .bd-prop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
 /* a card in edit mode (its pencil): the title and every property the view shows, the empty ones

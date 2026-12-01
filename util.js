@@ -1,4 +1,4 @@
-import { invoke } from './platform.js?v=7d79da9';
+import { invoke } from './platform.js?v=a65bed4';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

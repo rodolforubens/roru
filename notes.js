@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=7d79da9';
-import * as G from './git.js?v=7d79da9';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=7d79da9';
-import { openImageViewer, copyImage } from './image-viewer.js?v=7d79da9';
-import { pickEmoji } from './emoji.js?v=7d79da9';
-import { toMarkdown } from './markdown.js?v=7d79da9';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=7d79da9';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=7d79da9';
-import { importNotion } from './notion-import.js?v=7d79da9';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=7d79da9';
-import { desktop, invoke, isMobile } from './platform.js?v=7d79da9';
+import * as S from './notes-store.js?v=a65bed4';
+import * as G from './git.js?v=a65bed4';
+import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=a65bed4';
+import { openImageViewer, copyImage } from './image-viewer.js?v=a65bed4';
+import { pickEmoji } from './emoji.js?v=a65bed4';
+import { toMarkdown } from './markdown.js?v=a65bed4';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=a65bed4';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=a65bed4';
+import { importNotion } from './notion-import.js?v=a65bed4';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=a65bed4';
+import { desktop, invoke, isMobile } from './platform.js?v=a65bed4';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -383,8 +383,9 @@ function databaseMarkdown(id) {
 
 async function markdownOf(id) {
   const repoName = r => (r ? folderName(r) + '/' : '');
-  if (S.isDatabase(id)) return `# ${noteTitle(id)}\n\n` + databaseMarkdown(id).split('\n').slice(2).join('\n') + '\n';
-  return frontMatter(id) + `# ${noteTitle(id)}\n\n` + toMarkdown(await S.loadContent(id), {
+  const heading = `# ${noteTitle(id).replace(/\s*\n\s*/g, ' ')}\n\n`; // (a title can have line breaks)
+  if (S.isDatabase(id)) return heading + databaseMarkdown(id).split('\n').slice(2).join('\n') + '\n';
+  return frontMatter(id) + heading + toMarkdown(await S.loadContent(id), {
     mention: a => ({
       note: () => `@${noteTitle(a.id)}`,
       file: () => '`' + repoName(a.repo) + a.id + '`',
@@ -741,7 +742,8 @@ function mountPage(container, id, place, { view = null } = {}) {
   title.addEventListener('input', () => { fit(); rename(); });
   title.addEventListener('keydown', e => {
     const atEnd = title.selectionStart === title.value.length;
-    if ((e.key === 'Enter' || (e.key === 'ArrowDown' && atEnd)) && page.editor) {
+    // (Shift+Enter breaks the line of the title instead)
+    if (((e.key === 'Enter' && !e.shiftKey) || (e.key === 'ArrowDown' && atEnd)) && page.editor) {
       e.preventDefault();
       // at the start of the text, right away (the focus command of the editor waits for a frame)
       page.editor.commands.setTextSelection(1);
