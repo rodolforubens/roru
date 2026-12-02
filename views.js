@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=4e52da9';
-import * as G from './git.js?v=4e52da9';
-import { esc, icon, folderName, store } from './util.js?v=4e52da9';
-import { desktop } from './platform.js?v=4e52da9';
-import { localPath, sharedPath } from './projects.js?v=4e52da9';
-import { pickEmoji } from './emoji.js?v=4e52da9';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=4e52da9';
+import * as S from './notes-store.js?v=2a68379';
+import * as G from './git.js?v=2a68379';
+import { esc, icon, folderName, store } from './util.js?v=2a68379';
+import { desktop } from './platform.js?v=2a68379';
+import { localPath, sharedPath } from './projects.js?v=2a68379';
+import { pickEmoji } from './emoji.js?v=2a68379';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=2a68379';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1484,15 +1484,21 @@ function bindCollection(c) {
     if (item && e.button === 1) c.open(item.dataset.note, { ctrlKey: true }, 'table');
   });
 
-  // Board: drag cards to another column (sets the group) or between cards (sets the order);
+  // Board: drag cards to another column (sets the group; the room below a short column is its too,
+  // for a card dragged from far down a tall one) or between cards (sets the order);
   // dragging a selected card takes the whole selection
   let drag = null, dragging = [];
-  const clear = () => el.querySelectorAll('.drop-before, .drop-end').forEach(x => x.classList.remove('drop-before', 'drop-end'));
+  const clear = () => el.querySelectorAll('.drop-before, .drop-end, .drop-under').forEach(x => x.classList.remove('drop-before', 'drop-end', 'drop-under'));
+  // the column under the pointer, or the one whose room below it (down to the board's end) it is in
+  const columnAt = e => e.target.closest('.bd-col') || [...(e.target.closest('.bd')?.querySelectorAll('.bd-col') || [])].find(x => {
+    const r = x.getBoundingClientRect();
+    return e.clientX >= r.left - 6 && e.clientX <= r.right + 6; // (half of the gap between the columns)
+  });
   const target = e => {
     // a pinned group takes the cards at its end
     const pin = e.target.closest('.bd-pin-row');
     if (pin) return { colEl: pin, before: null, last: null };
-    const colEl = e.target.closest('.bd-col');
+    const colEl = columnAt(e);
     if (!colEl) return null;
     const cards = [...colEl.querySelectorAll('.bd-card')].filter(x => !dragging.includes(x.dataset.note));
     // (post-its side by side: the first one after the pointer, row by row)
@@ -1501,7 +1507,9 @@ function bindCollection(c) {
       const r = x.getBoundingClientRect();
       return grid ? e.clientY < r.top || (e.clientY < r.bottom && e.clientX < r.left + r.width / 2) : e.clientY < r.top + r.height / 2;
     }) || null;
-    return { colEl, before, last: cards[cards.length - 1] || null };
+    // (by its "New", its last thing: the column itself reaches the board's end while it is the target)
+    const under = e.clientY > colEl.querySelector('.bd-new').getBoundingClientRect().bottom;
+    return { colEl, before, last: cards[cards.length - 1] || null, under };
   };
   el.addEventListener('dragstart', e => {
     const card = e.target.closest('.bd-card');
@@ -1515,11 +1523,12 @@ function bindCollection(c) {
   el.addEventListener('dragover', e => {
     if (!drag) return;
     const t = target(e);
+    clear();
     if (!t) return;
     e.preventDefault();
-    clear();
     if (t.before) t.before.classList.add('drop-before');
     else t.colEl.classList.add('drop-end');
+    t.colEl.classList.toggle('drop-under', !!t.under);
   });
   el.addEventListener('drop', e => {
     if (!drag) return;
