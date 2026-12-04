@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=2a68379';
-import * as G from './git.js?v=2a68379';
-import { esc, icon, folderName, store } from './util.js?v=2a68379';
-import { desktop } from './platform.js?v=2a68379';
-import { localPath, sharedPath } from './projects.js?v=2a68379';
-import { pickEmoji } from './emoji.js?v=2a68379';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=2a68379';
+import * as S from './notes-store.js?v=68460d7';
+import * as G from './git.js?v=68460d7';
+import { esc, icon, folderName, store } from './util.js?v=68460d7';
+import { desktop } from './platform.js?v=68460d7';
+import { localPath, sharedPath } from './projects.js?v=68460d7';
+import { pickEmoji } from './emoji.js?v=68460d7';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=68460d7';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1488,7 +1488,31 @@ function bindCollection(c) {
   // for a card dragged from far down a tall one) or between cards (sets the order);
   // dragging a selected card takes the whole selection
   let drag = null, dragging = [];
-  const clear = () => el.querySelectorAll('.drop-before, .drop-end, .drop-under').forEach(x => x.classList.remove('drop-before', 'drop-end', 'drop-under'));
+  const clear = () => {
+    el.querySelectorAll('.drop-before, .drop-end, .drop-under').forEach(x => x.classList.remove('drop-before', 'drop-end', 'drop-under'));
+    el.querySelector('.bd-float')?.remove();
+  };
+  // The column a card is dragged to shows its name at the top of what is seen of it while its
+  // header is scrolled out of sight (a copy of the header, over its cards like a sticky one: the
+  // board scrolls sideways, so it is the header's scroller and a sticky header would stay put).
+  const floatHead = colEl => {
+    const head = colEl.matches('.bd-col') && colEl.querySelector('.bd-head');
+    if (!head) return;
+    // (what is seen: under the window's top and the top of every scroller the column is in)
+    let top = 0;
+    for (let p = colEl.parentElement; p; p = p.parentElement) {
+      if (getComputedStyle(p).overflowY !== 'visible') top = Math.max(top, p.getBoundingClientRect().top);
+    }
+    const r = colEl.getBoundingClientRect();
+    if (head.getBoundingClientRect().top >= top) return;
+    const f = head.cloneNode(true);
+    f.classList.add('bd-float');
+    f.removeAttribute('draggable');
+    f.removeAttribute('title');
+    f.querySelectorAll('button').forEach(b => b.remove());
+    colEl.append(f);
+    f.style.top = Math.max(0, Math.min(top - r.top, r.height - f.offsetHeight)) + 'px';
+  };
   // the column under the pointer, or the one whose room below it (down to the board's end) it is in
   const columnAt = e => e.target.closest('.bd-col') || [...(e.target.closest('.bd')?.querySelectorAll('.bd-col') || [])].find(x => {
     const r = x.getBoundingClientRect();
@@ -1529,7 +1553,10 @@ function bindCollection(c) {
     if (t.before) t.before.classList.add('drop-before');
     else t.colEl.classList.add('drop-end');
     t.colEl.classList.toggle('drop-under', !!t.under);
+    floatHead(t.colEl);
   });
+  // (out of the view, nothing takes the card)
+  el.addEventListener('dragleave', e => { if (drag && !el.contains(e.relatedTarget)) clear(); });
   el.addEventListener('drop', e => {
     if (!drag) return;
     const t = target(e);
