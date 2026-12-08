@@ -18,13 +18,22 @@ const keyOf = req => {
   return req.mode === 'navigate' ? new URL('./', self.registration.scope).href : url.href;
 };
 
+// The page itself is asked anew, not taken from the browser's cache (where GitHub Pages lets it stay
+// for 10 minutes): it names the version of every other file, so the app opened again right after a
+// version was published gets it.
+async function fromNetwork(req) {
+  if (req.mode !== 'navigate') return fetch(req);
+  const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+  return res.redirected ? fetch(req) : res;
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(req);
+      const res = await fromNetwork(req);
       if (res.ok && res.type === 'basic') cache.put(keyOf(req), res.clone()).catch(() => {});
       return res;
     } catch (err) {

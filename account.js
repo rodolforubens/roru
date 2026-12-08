@@ -2,9 +2,9 @@
 // through (see projects.js). On the web page the sign-in goes through the page itself; in the
 // desktop app it goes through the system browser (Google doesn't sign in inside an app's own
 // window), which comes back to a port on this computer where the backend waits for it.
-import { createClient } from './vendor/supabase.js?v=ed058bc';
-import { SUPABASE_URL, SUPABASE_KEY, LOGIN_PORT } from './config.js?v=ed058bc';
-import { desktop, invoke } from './platform.js?v=ed058bc';
+import { createClient } from './vendor/supabase.js?v=e77f027';
+import { SUPABASE_URL, SUPABASE_KEY, LOGIN_PORT } from './config.js?v=e77f027';
+import { desktop, invoke } from './platform.js?v=e77f027';
 
 export const configured = !!(SUPABASE_URL && SUPABASE_KEY);
 

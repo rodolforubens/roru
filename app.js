@@ -1,20 +1,20 @@
-import * as G from './git.js?v=ed058bc';
-import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=ed058bc';
-import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=ed058bc';
-import { loadMedia } from './media-diff.js?v=ed058bc';
-import { partialPatch } from './patch.js?v=ed058bc';
-import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=ed058bc';
-import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=ed058bc';
-import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=ed058bc';
-import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=ed058bc';
-import * as P from './projects.js?v=ed058bc';
-import { syncStatus, onSyncStatus } from './mirror.js?v=ed058bc';
-import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=ed058bc';
-import * as S from './notes-store.js?v=ed058bc';
-import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=ed058bc';
-import * as M from './mobile.js?v=ed058bc';
-import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=ed058bc';
-import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems, undoNotes, redoNotes } from './notes.js?v=ed058bc';
+import * as G from './git.js?v=e77f027';
+import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=e77f027';
+import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=e77f027';
+import { loadMedia } from './media-diff.js?v=e77f027';
+import { partialPatch } from './patch.js?v=e77f027';
+import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=e77f027';
+import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=e77f027';
+import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=e77f027';
+import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=e77f027';
+import * as P from './projects.js?v=e77f027';
+import { syncStatus, onSyncStatus } from './mirror.js?v=e77f027';
+import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=e77f027';
+import * as S from './notes-store.js?v=e77f027';
+import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=e77f027';
+import * as M from './mobile.js?v=e77f027';
+import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=e77f027';
+import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems, undoNotes, redoNotes } from './notes.js?v=e77f027';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -1121,6 +1121,9 @@ async function installApp() {
   await e?.prompt();
 }
 
+// The version of the web page (the commit it was published from, see .github/workflows/site.yml).
+const VERSION = new URL(import.meta.url).searchParams.get('v');
+
 async function accountMenu(x, y) {
   const u = currentUser();
   const note = label => ({ label, disabled: true, run: () => {} });
@@ -1134,6 +1137,7 @@ async function accountMenu(x, y) {
   showMenu(x, y, u ? [
     note(`Signed in as ${u.email || userName(u)}`),
     note(SYNC[syncStatus()] || ''),
+    ...(VERSION ? [note(`Version ${VERSION}`)] : []),
     '-',
     ...(local.length ? [{ label: `Copy ${plural(local.length, 'project')} of this computer to the account…`, run: copyLocalProjects }] : []),
     ...(localNotes.length ? [{ label: `Copy ${plural(localNotes.length, 'note')} of this computer to the account…`, run: () => copyLocalNotes(localNotes) }] : []),

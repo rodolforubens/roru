@@ -3,10 +3,10 @@
 // Typing in the search box enters a transient search mode: the tree and the contents only show the
 // matching files and folders, until the search is cleared.
 // Also used for folders that are not Git repositories ("plain" folders), without the Git parts.
-import * as G from './git.js?v=ed058bc';
-import { esc, fmtDate, fmtRelative, fmtSize, fmtDuration, debounce, store, icon, fileIcon, IMAGE, VIDEO, AUDIO, FONT, extOf } from './util.js?v=ed058bc';
-import { highlighterFor } from './highlight.js?v=ed058bc';
-import { invoke, convertFileSrc } from './platform.js?v=ed058bc';
+import * as G from './git.js?v=e77f027';
+import { esc, fmtDate, fmtRelative, fmtSize, fmtDuration, debounce, store, icon, fileIcon, IMAGE, VIDEO, AUDIO, FONT, extOf } from './util.js?v=e77f027';
+import { highlighterFor } from './highlight.js?v=e77f027';
+import { invoke, convertFileSrc } from './platform.js?v=e77f027';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 

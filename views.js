@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=ed058bc';
-import * as G from './git.js?v=ed058bc';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=ed058bc';
-import { desktop } from './platform.js?v=ed058bc';
-import { localPath, sharedPath } from './projects.js?v=ed058bc';
-import { pickEmoji } from './emoji.js?v=ed058bc';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=ed058bc';
+import * as S from './notes-store.js?v=e77f027';
+import * as G from './git.js?v=e77f027';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=e77f027';
+import { desktop } from './platform.js?v=e77f027';
+import { localPath, sharedPath } from './projects.js?v=e77f027';
+import { pickEmoji } from './emoji.js?v=e77f027';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=e77f027';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1505,7 +1505,21 @@ function bindCollection(c) {
     if (item && e.button === 1) c.open(item.dataset.note, { ctrlKey: true }, 'table');
   });
 
-  // Board: drag cards to another column (sets the group; the room below a short column is its too,
+  // Where a view's scrollers and the ones around it are (the board's columns, the page), put back after
+// something was dropped on it (`back()`): the view is drawn again, and Safari on iOS, which scrolled
+// them while the card was held at an edge, could take them back to their start after the drop.
+function holdScroll(el) {
+  const held = [];
+  for (const x of [...el.querySelectorAll(SCROLLERS.join()), ...ancestors(el)]) {
+    if (x.scrollLeft || x.scrollTop) held.push([x, [x.scrollLeft, x.scrollTop]]);
+  }
+  return () => { for (const [x, at] of held) if (x.isConnected) putBack(x, at, 1000); };
+}
+function* ancestors(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) yield p;
+}
+
+// Board: drag cards to another column (sets the group; the room below a short column is its too,
   // for a card dragged from far down a tall one) or between cards (sets the order);
   // dragging a selected card takes the whole selection
   let drag = null, dragging = [];
@@ -1593,10 +1607,12 @@ function bindCollection(c) {
       const siblings = S.childrenOf(c.space, c.parent).filter(n => !ids.includes(n.id));
       before = siblings[siblings.findIndex(n => n.id === t.last.dataset.note) + 1]?.id ?? null;
     }
+    const back = holdScroll(el);
     S.batch(() => ids.forEach(id => {
       S.moveNote(id, c.parent, before);
       S.setProp(id, g.id, t.colEl.dataset.group || null);
     }));
+    back();
   });
   el.addEventListener('dragend', () => {
     drag = null;
@@ -1643,7 +1659,9 @@ function bindCollection(c) {
     const ids = tiles, before = t.before?.dataset.note ?? null;
     tile = null; // the gallery is drawn again, so "dragend" won't reach it
     tiles = [];
+    const back = holdScroll(el);
     S.batch(() => ids.forEach(id => S.moveNote(id, c.parent, before)));
+    back();
   });
   // pictures dropped on a gallery become its items (see addPictures)
   const galleryShown = () => !!el.querySelector(':scope > .cv > .cv-body.cv-gallery');
@@ -1704,7 +1722,9 @@ function bindCollection(c) {
     // dropped on the right half: before the option that follows the target
     const rest = g.options.filter(o => o.id !== moving);
     const i = rest.findIndex(o => o.id === t.colEl.dataset.group);
+    const back = holdScroll(el);
     S.moveOption(key, g.id, moving, t.left ? rest[i].id : rest[i + 1]?.id ?? null);
+    back();
   });
   el.addEventListener('dragend', () => {
     dragCol = null;

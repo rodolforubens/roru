@@ -1,4 +1,4 @@
-import { invoke } from './platform.js?v=ed058bc';
+import { invoke } from './platform.js?v=e77f027';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -124,13 +124,13 @@ export function rememberScroll(el, key) {
 // drawn before it is in the page (a database's block in a text, which has no size yet), and Safari on
 // iOS can take back a position given to a scroller it has just made, or bring a snapping one (a
 // phone's board) back to its first snap point. So it is put back on every frame it isn't there, until
-// it stayed there for a moment, the user scrolls it or focuses something in it, or 3 s passed;
-// meanwhile it doesn't snap, and where it is isn't where it was (`isSettling`: its scroll events and
-// what it shows when drawn again don't count).
+// it stayed there for a moment (`hold` ms), the user scrolls it or focuses something in it, or 3 s
+// passed; meanwhile it doesn't snap, and where it is isn't where it was (`isSettling`: its scroll
+// events and what it shows when drawn again don't count).
 const settling = new WeakMap(); // scroller -> stop()
 const touched = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
 export const isSettling = el => settling.has(el);
-export function putBack(el, want) {
+export function putBack(el, want, hold = 400) {
   if (!el || !want || (!want[0] && !want[1])) return;
   settling.get(el)?.();
   const snap = el.style.scrollSnapType, start = performance.now();
@@ -146,12 +146,12 @@ export function putBack(el, want) {
   const step = now => {
     // (gone with what was around it, once it was in the page)
     shown ||= el.isConnected;
-    if ((shown && !el.isConnected) || now - start > 3000) return stop();
+    if ((shown && !el.isConnected) || now - start > Math.max(3000, hold + 1000)) return stop();
     if (!at()) {
       [el.scrollLeft, el.scrollTop] = want;
       there = 0;
     } else if (!there) there = now;
-    else if (now - there > 400) return stop();
+    else if (now - there > hold) return stop();
     frame = requestAnimationFrame(step);
   };
   settling.set(el, stop);
