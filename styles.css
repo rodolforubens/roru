@@ -2126,11 +2126,10 @@ html.mobile .lk-card .lk-body { padding: 8px 10px 9px; }
 html.mobile .dash-notes, html.mobile .dash-home { margin: 0 16px 24px; }
 html.mobile .dash-home { padding: 8px 12px 12px; }
 html.mobile .np-home .np-doc { padding: 0; }
-html.mobile .bd { scroll-snap-type: x mandatory; }
-/* (not while a card or a column is dragged: the board scrolls by itself toward the side the card is
-   held at, and snapping took it back to the column it was on) */
-html.mobile .bd:has(.bd-card.dragging, .bd-col.dragging-col) { scroll-snap-type: none; }
-html.mobile .bd-col { width: calc(100vw - 72px); scroll-snap-align: start; }
+/* a column at a time: a sideways swipe is followed and glides to a column in views.js (not CSS
+   scroll snapping, which Safari on iOS takes back to the first column), vertical ones scroll the page */
+html.mobile .bd { touch-action: pan-y; }
+html.mobile .bd-col { width: calc(100vw - 72px); }
 /* databases take the whole width of the phone: their bar and lists keep the text's margin, and
    boards and tables scroll from it to the edges */
 html.mobile .np-wide .np-children, html.mobile .np-wide .note-prose .db-block { --wide: 100cqw; }

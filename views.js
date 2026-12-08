@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=e77f027';
-import * as G from './git.js?v=e77f027';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=e77f027';
-import { desktop } from './platform.js?v=e77f027';
-import { localPath, sharedPath } from './projects.js?v=e77f027';
-import { pickEmoji } from './emoji.js?v=e77f027';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=e77f027';
+import * as S from './notes-store.js?v=fc3efc7';
+import * as G from './git.js?v=fc3efc7';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=fc3efc7';
+import { desktop, isMobile } from './platform.js?v=fc3efc7';
+import { localPath, sharedPath } from './projects.js?v=fc3efc7';
+import { pickEmoji } from './emoji.js?v=fc3efc7';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=fc3efc7';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -585,6 +585,7 @@ export function renderCollection(el, opts) {
     c = { el, sel: new Set() };
     mounted.add(c);
     bindCollection(c);
+    bindPager(c);
     el.addEventListener('pointerdown', () => { lastView = c; }, true); // (see focusTarget)
     // (kept as it scrolls: a view whose page goes away isn't drawn again to keep it, see scrolledTo)
     el.addEventListener('scroll', e => { if (c.view && e.target instanceof Element) saveScroll(c, e.target); }, true);
@@ -705,10 +706,10 @@ function paint(c) {
       <button class="cv-btn" data-cv="view-menu" title="View options">${icon('more')}</button>
       <button class="btn-sm" data-cv="new">${icon('plus')}New</button>
     </div>`;
-  // A board drawn again keeps its scroller, only what is in it is new: Safari on iOS brings a snapping
-  // scroller it has just made back to its first snap point when it is given a position, so on a phone
-  // the board went back to its first column (and the page up to what that column's height allows) each
-  // time it changed, like after a new card's title was typed.
+  // A board drawn again keeps its scroller, only what is in it is new: Safari on iOS can take back a
+  // position given to a scroller it has just made, so on a phone the board went back to its first
+  // column (and the page up to what that column's height allows) each time it changed, like after a
+  // new card's title was typed.
   const kept = known && view.type === 'board' && was === view.id ? $(':scope > .cv > .cv-body.cv-board > .bd', c.el) : null;
   if (kept) {
     const cv = $(':scope > .cv', c.el);
@@ -1034,7 +1035,11 @@ function renameCard(card, id, done = null) {
     if (finished) return;
     finished = true;
     const v = input.value.trim();
+    // (the board and the page stay where they are as the keyboard goes, unless the next card's title
+    // is typed: its focus lets them go)
+    const back = holdScroll(card);
     input.blur(); // (repaints wait while it has the focus)
+    back();
     if (done) done(how, v);
     else if (how !== 'escape' && v !== (S.getNote(id)?.title || '')) S.renameNote(id, v);
     else repaintViews();
@@ -1354,6 +1359,104 @@ async function deleteView(key, view) {
   if (ok) S.deleteView(key, view.id);
 }
 
+// ---------- a phone's board: a column at a time ----------
+
+// On a phone a board shows a column at a time: a sideways swipe follows the finger and, as it is let
+// go, the board glides to the next or the previous column (a flick, or past half of one), else back,
+// like pages; vertical swipes scroll the page (`touch-action: pan-y` on the board). It is done here and
+// not with CSS scroll snapping, which Safari on iOS gets wrong: it takes a snapping scroller back to
+// its start, or to its first column, when the scroller is given a position (the board drawn again,
+// or gone back to), when its snapping is turned on, or around the keyboard (WebKit bugs 160622,
+// 221240, 300086), so the board kept going back to its first column and the page to its top.
+const paged = x => isMobile() && x.matches('.bd');
+
+// Where the board's columns start (each one's left edge where the board's scroll padding puts it),
+// and its end.
+function stopsOf(bd) {
+  const pad = parseFloat(getComputedStyle(bd).scrollPaddingLeft) || 0, max = bd.scrollWidth - bd.clientWidth;
+  const left = bd.getBoundingClientRect().left - bd.scrollLeft;
+  const stops = [...bd.querySelectorAll(':scope > .bd-col')].map(col => col.getBoundingClientRect().left - left - pad);
+  return [...new Set([0, ...stops, max].map(x => Math.round(Math.min(max, Math.max(0, x)))))].sort((a, b) => a - b);
+}
+const nearestIn = (stops, x) => stops.reduce((best, s, i) => (Math.abs(s - x) < Math.abs(stops[best] - x) ? i : best), 0);
+const nearestStop = bd => { const stops = stopsOf(bd); return stops[nearestIn(stops, bd.scrollLeft)]; };
+
+const glides = new WeakMap(); // board -> the frame of its glide
+function glideTo(bd, to) {
+  cancelAnimationFrame(glides.get(bd));
+  const from = bd.scrollLeft, start = performance.now(), ms = 260;
+  if (Math.abs(to - from) < 1) return;
+  const step = now => {
+    const k = Math.min(1, (now - start) / ms);
+    bd.scrollLeft = from + (to - from) * (1 - (1 - k) ** 3);
+    if (k < 1) glides.set(bd, requestAnimationFrame(step));
+    else glides.delete(bd);
+  };
+  glides.set(bd, requestAnimationFrame(step));
+}
+
+function bindPager(c) {
+  let swipe = null; // { bd, x, y, left, pan (null until the swipe's way is known), moves: [[time, x]] }
+  c.el.addEventListener('touchstart', e => {
+    const bd = e.touches.length === 1 ? e.target.closest('.bd') : null;
+    swipe = null;
+    // (not in a field being typed in: the finger moves its caret)
+    if (!bd || !paged(bd) || !c.el.contains(bd) || e.target.closest('input, textarea') || e.target.isContentEditable) return;
+    cancelAnimationFrame(glides.get(bd));
+    const t = e.touches[0];
+    swipe = { bd, x: t.clientX, y: t.clientY, left: bd.scrollLeft, pan: null, moves: [[e.timeStamp, t.clientX]] };
+  }, { passive: true });
+  c.el.addEventListener('touchmove', e => {
+    if (!swipe || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+    if (swipe.pan === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      swipe.pan = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!swipe.pan) return;
+    e.preventDefault(); // (the page doesn't scroll meanwhile)
+    swipe.bd.scrollLeft = swipe.left - dx;
+    swipe.moves.push([e.timeStamp, t.clientX]);
+    if (swipe.moves.length > 8) swipe.moves.shift();
+  }, { passive: false });
+  c.el.addEventListener('touchend', e => {
+    const s = swipe;
+    swipe = null;
+    if (!s?.pan) return;
+    const stops = stopsOf(s.bd), from = nearestIn(stops, s.left);
+    // the finger's speed over its last moves (px/ms; below 0: toward the next column)
+    const recent = s.moves.filter(([t]) => t > e.timeStamp - 100), [t1, x1] = recent[0] || s.moves.at(-1), [t2, x2] = s.moves.at(-1);
+    const v = (x2 - x1) / Math.max(1, t2 - t1);
+    let to = nearestIn(stops, s.bd.scrollLeft);
+    if (Math.abs(v) > 0.3) to = from + (v < 0 ? 1 : -1);
+    glideTo(s.bd, stops[Math.max(0, Math.min(stops.length - 1, to))]);
+  });
+  // (a card held long enough is dragged instead: the board stays where the drag takes it)
+  c.el.addEventListener('touchcancel', () => {
+    const s = swipe;
+    swipe = null;
+    if (s?.pan) glideTo(s.bd, nearestStop(s.bd));
+  });
+}
+
+// Where a view's scrollers and the ones around it are (the board's columns, the page), put back after
+// something was dropped on it, or a card's title typed (`back()`): the view is drawn again, and Safari
+// on iOS, which scrolled them while the card was held at an edge, or as the keyboard came and goes,
+// could take them back to their start.
+// (A phone's board goes to the column nearest to where it is, after the board scrolled by itself.)
+function holdScroll(el) {
+  const held = [];
+  for (const x of [...el.querySelectorAll(SCROLLERS.join()), ...ancestors(el)]) {
+    if (x === document.documentElement || x === document.body) continue; // (see the keyboard in mobile.js)
+    const left = paged(x) ? nearestStop(x) : x.scrollLeft;
+    if (left || x.scrollTop) held.push([x, [left, x.scrollTop]]);
+  }
+  return () => { for (const [x, at] of held) if (x.isConnected) putBack(x, at, 1000); };
+}
+function* ancestors(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) yield p;
+}
+
 // ---------- events ----------
 
 function bindCollection(c) {
@@ -1505,21 +1608,7 @@ function bindCollection(c) {
     if (item && e.button === 1) c.open(item.dataset.note, { ctrlKey: true }, 'table');
   });
 
-  // Where a view's scrollers and the ones around it are (the board's columns, the page), put back after
-// something was dropped on it (`back()`): the view is drawn again, and Safari on iOS, which scrolled
-// them while the card was held at an edge, could take them back to their start after the drop.
-function holdScroll(el) {
-  const held = [];
-  for (const x of [...el.querySelectorAll(SCROLLERS.join()), ...ancestors(el)]) {
-    if (x.scrollLeft || x.scrollTop) held.push([x, [x.scrollLeft, x.scrollTop]]);
-  }
-  return () => { for (const [x, at] of held) if (x.isConnected) putBack(x, at, 1000); };
-}
-function* ancestors(el) {
-  for (let p = el.parentElement; p; p = p.parentElement) yield p;
-}
-
-// Board: drag cards to another column (sets the group; the room below a short column is its too,
+  // Board: drag cards to another column (sets the group; the room below a short column is its too,
   // for a card dragged from far down a tall one) or between cards (sets the order);
   // dragging a selected card takes the whole selection
   let drag = null, dragging = [];
@@ -1619,6 +1708,8 @@ function* ancestors(el) {
     dragging = [];
     clear();
     el.querySelectorAll('.bd-card.dragging').forEach(x => x.classList.remove('dragging'));
+    const bd = $('.bd', el);
+    if (bd && paged(bd)) glideTo(bd, nearestStop(bd));
   });
 
   // Gallery: drag tiles between the others (sets the order); a selected one takes the whole selection

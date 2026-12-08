@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=e77f027';
-import * as G from './git.js?v=e77f027';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=e77f027';
-import { openImageViewer, copyImage } from './image-viewer.js?v=e77f027';
-import { pickEmoji } from './emoji.js?v=e77f027';
-import { toMarkdown } from './markdown.js?v=e77f027';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=e77f027';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=e77f027';
-import { importNotion } from './notion-import.js?v=e77f027';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=e77f027';
-import { desktop, invoke, isMobile } from './platform.js?v=e77f027';
+import * as S from './notes-store.js?v=fc3efc7';
+import * as G from './git.js?v=fc3efc7';
+import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=fc3efc7';
+import { openImageViewer, copyImage } from './image-viewer.js?v=fc3efc7';
+import { pickEmoji } from './emoji.js?v=fc3efc7';
+import { toMarkdown } from './markdown.js?v=fc3efc7';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=fc3efc7';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=fc3efc7';
+import { importNotion } from './notion-import.js?v=fc3efc7';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=fc3efc7';
+import { desktop, invoke, isMobile } from './platform.js?v=fc3efc7';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;

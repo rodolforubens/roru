@@ -1,4 +1,4 @@
-import { invoke } from './platform.js?v=e77f027';
+import { invoke } from './platform.js?v=fc3efc7';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -122,25 +122,25 @@ export function rememberScroll(el, key) {
 // Puts a scroller drawn anew back where it was (`want`: [left, top]) and keeps it there until it
 // settles: what it shows can grow a moment later (a page's text, the dashboard's folders), it can be
 // drawn before it is in the page (a database's block in a text, which has no size yet), and Safari on
-// iOS can take back a position given to a scroller it has just made, or bring a snapping one (a
-// phone's board) back to its first snap point. So it is put back on every frame it isn't there, until
-// it stayed there for a moment (`hold` ms), the user scrolls it or focuses something in it, or 3 s
-// passed; meanwhile it doesn't snap, and where it is isn't where it was (`isSettling`: its scroll
-// events and what it shows when drawn again don't count).
+// iOS can take back a position given to a scroller it has just made. So it is put back on every frame
+// it isn't there, until it stayed there for a moment (`hold` ms), the user scrolls it or focuses
+// something in it, or 3 s passed; meanwhile where it is isn't where it was (`isSettling`: its scroll
+// events and what it shows when drawn again don't count). (Not with CSS scroll snapping, which
+// Safari takes back to the start when it is given a position or turned on: see a phone's board in
+// views.js.)
 const settling = new WeakMap(); // scroller -> stop()
 const touched = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
 export const isSettling = el => settling.has(el);
 export function putBack(el, want, hold = 400) {
   if (!el || !want || (!want[0] && !want[1])) return;
   settling.get(el)?.();
-  const snap = el.style.scrollSnapType, start = performance.now();
+  const start = performance.now();
   let frame = 0, there = 0, shown = false;
   const stop = () => {
     if (settling.get(el) !== stop) return;
     settling.delete(el);
     cancelAnimationFrame(frame);
     touched.forEach(t => el.removeEventListener(t, stop));
-    el.style.scrollSnapType = snap;
   };
   const at = () => Math.abs(el.scrollLeft - want[0]) < 2 && Math.abs(el.scrollTop - want[1]) < 2;
   const step = now => {
@@ -155,7 +155,6 @@ export function putBack(el, want, hold = 400) {
     frame = requestAnimationFrame(step);
   };
   settling.set(el, stop);
-  el.style.scrollSnapType = 'none';
   touched.forEach(t => el.addEventListener(t, stop, { passive: true }));
   [el.scrollLeft, el.scrollTop] = want;
   frame = requestAnimationFrame(step);
