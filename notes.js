@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=68460d7';
-import * as G from './git.js?v=68460d7';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=68460d7';
-import { openImageViewer, copyImage } from './image-viewer.js?v=68460d7';
-import { pickEmoji } from './emoji.js?v=68460d7';
-import { toMarkdown } from './markdown.js?v=68460d7';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=68460d7';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=68460d7';
-import { importNotion } from './notion-import.js?v=68460d7';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=68460d7';
-import { desktop, invoke, isMobile } from './platform.js?v=68460d7';
+import * as S from './notes-store.js?v=ed058bc';
+import * as G from './git.js?v=ed058bc';
+import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=ed058bc';
+import { openImageViewer, copyImage } from './image-viewer.js?v=ed058bc';
+import { pickEmoji } from './emoji.js?v=ed058bc';
+import { toMarkdown } from './markdown.js?v=ed058bc';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=ed058bc';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=ed058bc';
+import { importNotion } from './notion-import.js?v=ed058bc';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=ed058bc';
+import { desktop, invoke, isMobile } from './platform.js?v=ed058bc';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -104,10 +104,18 @@ export async function initNotesUi(h) {
     if (k !== 'z' && !redo) return;
     if (e.target.closest?.('input, textarea, [contenteditable="true"]') || $('#modal-root').childElementCount || host.inRepo()) return;
     e.preventDefault();
-    if (redo) S.redo();
-    else undone(S.undo());
+    if (redo) redoNotes();
+    else undoNotes();
   });
 }
+
+// Ctrl+Z and Ctrl+Y (or a phone's buttons, see mobile.js): false when there was nothing to undo or redo.
+export function undoNotes() {
+  const change = S.undo();
+  undone(change);
+  return !!change;
+}
+export const redoNotes = () => !!S.redo();
 
 // =====================================================================
 // Creating, deleting and exporting

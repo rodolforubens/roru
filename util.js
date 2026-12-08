@@ -1,4 +1,4 @@
-import { invoke } from './platform.js?v=68460d7';
+import { invoke } from './platform.js?v=ed058bc';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -111,32 +111,54 @@ export function glider(get, put, ms = 180) {
 
 // Where the scrollers of the screens were (a note's page, a dashboard, the start page), by a key of
 // what they show, for this session: one drawn anew (its tab shown again, or the screen gone back to on
-// a phone) is put back there. What it shows can grow a moment later (a page's text, the dashboard's
-// folders), so it is put back as it grows, until it gets there, the user scrolls or 3 s passed.
+// a phone) is put back there (see putBack).
 const scrolls = new Map();
-const touched = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 export function rememberScroll(el, key) {
   if (!el) return;
-  const want = scrolls.get(key);
-  let restoring = !!want, ro = null, timer = 0;
-  el.addEventListener('scroll', () => { if (!restoring) scrolls.set(key, [el.scrollLeft, el.scrollTop]); }, { passive: true });
-  if (!want) return;
+  el.addEventListener('scroll', () => { if (!settling.has(el)) scrolls.set(key, [el.scrollLeft, el.scrollTop]); }, { passive: true });
+  putBack(el, scrolls.get(key));
+}
+
+// Puts a scroller drawn anew back where it was (`want`: [left, top]) and keeps it there until it
+// settles: what it shows can grow a moment later (a page's text, the dashboard's folders), it can be
+// drawn before it is in the page (a database's block in a text, which has no size yet), and Safari on
+// iOS can take back a position given to a scroller it has just made, or bring a snapping one (a
+// phone's board) back to its first snap point. So it is put back on every frame it isn't there, until
+// it stayed there for a moment, the user scrolls it or focuses something in it, or 3 s passed;
+// meanwhile it doesn't snap, and where it is isn't where it was (`isSettling`: its scroll events and
+// what it shows when drawn again don't count).
+const settling = new WeakMap(); // scroller -> stop()
+const touched = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin'];
+export const isSettling = el => settling.has(el);
+export function putBack(el, want) {
+  if (!el || !want || (!want[0] && !want[1])) return;
+  settling.get(el)?.();
+  const snap = el.style.scrollSnapType, start = performance.now();
+  let frame = 0, there = 0, shown = false;
   const stop = () => {
-    restoring = false;
-    ro?.disconnect();
-    clearTimeout(timer);
+    if (settling.get(el) !== stop) return;
+    settling.delete(el);
+    cancelAnimationFrame(frame);
     touched.forEach(t => el.removeEventListener(t, stop));
+    el.style.scrollSnapType = snap;
   };
-  const put = () => {
-    [el.scrollLeft, el.scrollTop] = want;
-    if (Math.abs(el.scrollLeft - want[0]) < 2 && Math.abs(el.scrollTop - want[1]) < 2) stop();
+  const at = () => Math.abs(el.scrollLeft - want[0]) < 2 && Math.abs(el.scrollTop - want[1]) < 2;
+  const step = now => {
+    // (gone with what was around it, once it was in the page)
+    shown ||= el.isConnected;
+    if ((shown && !el.isConnected) || now - start > 3000) return stop();
+    if (!at()) {
+      [el.scrollLeft, el.scrollTop] = want;
+      there = 0;
+    } else if (!there) there = now;
+    else if (now - there > 400) return stop();
+    frame = requestAnimationFrame(step);
   };
-  put();
-  if (!restoring) return;
-  ro = new ResizeObserver(put);
-  for (const kid of el.children) ro.observe(kid);
-  timer = setTimeout(stop, 3000);
+  settling.set(el, stop);
+  el.style.scrollSnapType = 'none';
   touched.forEach(t => el.addEventListener(t, stop, { passive: true }));
+  [el.scrollLeft, el.scrollTop] = want;
+  frame = requestAnimationFrame(step);
 }
 
 export function store(key, value) {
@@ -217,6 +239,7 @@ export const icons = {
   outdent: '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
   youtube: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z"/>',
   xLogo: '<path d="M4.5 4h4l11 16h-4zM19.5 4l-6.3 7.2M4.5 20l6.3-7.2"/>',

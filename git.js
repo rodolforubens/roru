@@ -1,5 +1,5 @@
 // Thin layer over the `git` command exposed by the Rust backend.
-import { invoke } from './platform.js?v=68460d7';
+import { invoke } from './platform.js?v=ed058bc';
 
 const US = '\x1f'; // field separator
 const RS = '\x1e'; // record separator

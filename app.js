@@ -1,20 +1,20 @@
-import * as G from './git.js?v=68460d7';
-import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=68460d7';
-import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=68460d7';
-import { loadMedia } from './media-diff.js?v=68460d7';
-import { partialPatch } from './patch.js?v=68460d7';
-import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=68460d7';
-import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=68460d7';
-import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=68460d7';
-import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=68460d7';
-import * as P from './projects.js?v=68460d7';
-import { syncStatus, onSyncStatus } from './mirror.js?v=68460d7';
-import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=68460d7';
-import * as S from './notes-store.js?v=68460d7';
-import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=68460d7';
-import * as M from './mobile.js?v=68460d7';
-import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=68460d7';
-import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems } from './notes.js?v=68460d7';
+import * as G from './git.js?v=ed058bc';
+import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=ed058bc';
+import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=ed058bc';
+import { loadMedia } from './media-diff.js?v=ed058bc';
+import { partialPatch } from './patch.js?v=ed058bc';
+import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=ed058bc';
+import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=ed058bc';
+import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=ed058bc';
+import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=ed058bc';
+import * as P from './projects.js?v=ed058bc';
+import { syncStatus, onSyncStatus } from './mirror.js?v=ed058bc';
+import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=ed058bc';
+import * as S from './notes-store.js?v=ed058bc';
+import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=ed058bc';
+import * as M from './mobile.js?v=ed058bc';
+import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=ed058bc';
+import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems, undoNotes, redoNotes } from './notes.js?v=ed058bc';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -3722,6 +3722,7 @@ M.initMobile({
   accountButton, accountMenu, newProject,
   newPage: space => newNote({ space, open: 'tab' }),
   renderNotes: (el, space) => renderNotesPanel(el, space),
+  undo: undoNotes, redo: redoNotes,
   showMenu, toast,
 });
 // Turning a window into a phone's (or back): no peeks there, and Home is drawn for it.

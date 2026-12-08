@@ -2,12 +2,12 @@
 // width, instead of the rail, the tabs and the peeks. A screen is a space's pinned page (Home, or a
 // project's dashboard) or a note, shown in the main area as a tab; the bar on top goes back (also
 // the phone's back button, through the browser history) and has the screen's menu, and the bar at
-// the bottom goes home, searches and makes a new page. Home lists the recent notes, the projects
-// and Home's notes.
-import * as S from './notes-store.js?v=68460d7';
-import * as P from './projects.js?v=68460d7';
-import { isMobile, onMobileChange } from './platform.js?v=68460d7';
-import { esc, icon, store } from './util.js?v=68460d7';
+// the bottom goes home, searches and makes a new page, with undo and redo over its Home button (a
+// phone has no Ctrl+Z). Home lists the recent notes, the projects and Home's notes.
+import * as S from './notes-store.js?v=ed058bc';
+import * as P from './projects.js?v=ed058bc';
+import { isMobile, onMobileChange } from './platform.js?v=ed058bc';
+import { esc, icon, store } from './util.js?v=ed058bc';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -20,7 +20,8 @@ const same = (a, b) => !!a && !!b && a.space === b.space && (a.note || null) ===
 
 // `h`: { screen() (the one shown: { space, note }), go(screen) (shows it; a promise), noteTitle(id),
 // noteIcon(id), noteMenu(id), projectMenu(project), accountButton(), accountMenu(x, y),
-// newPage(space), renderNotes(el, space), showMenu, toast }.
+// newPage(space), renderNotes(el, space), undo(), redo() (false when there was nothing to undo or
+// redo), showMenu, toast }.
 export function initMobile(h) {
   host = h;
   $('#mbar').addEventListener('click', e => {
@@ -37,8 +38,12 @@ export function initMobile(h) {
     if (b.dataset.mn === 'home') go({ space: 'home', note: null });
     else if (b.dataset.mn === 'search') openSearch();
     else if (b.dataset.mn === 'new') host.newPage(host.screen().space);
+    else if (b.dataset.mn === 'undo' && !host.undo()) host.toast('Nothing to undo');
+    else if (b.dataset.mn === 'redo' && !host.redo()) host.toast('Nothing to redo');
   });
-  $('#mnav').innerHTML = `<button class="mn-btn" data-mn="home" title="Home">${icon('home')}</button>
+  // (undo and redo float over the Home button)
+  $('#mnav').innerHTML = `<div class="mn-undo"><button class="mn-btn" data-mn="undo" title="Undo">${icon('undo')}</button><button class="mn-btn" data-mn="redo" title="Redo">${icon('redo')}</button></div>
+    <button class="mn-btn" data-mn="home" title="Home">${icon('home')}</button>
     <button class="mn-btn" data-mn="search" title="Search">${icon('search')}</button>
     <button class="mn-btn" data-mn="new" title="New page">${icon('plus')}</button>`;
   initTools();
@@ -195,10 +200,12 @@ function initTools() {
   };
   bar.addEventListener('pointerdown', press);
   bar.addEventListener('mousedown', e => e.preventDefault());
-  // typing is when a note's text has the focus (its selection changes as the caret moves)
+  // typing is when a note's text has the focus (its selection changes as the caret moves); in another
+  // field (a card's title…), undo and redo, which are the notes', not the field's, leave its room
   const sync = () => {
     typing = document.activeElement?.closest?.('.ProseMirror')?.editor || null;
     document.documentElement.classList.toggle('typing', !!typing);
+    document.documentElement.classList.toggle('in-field', !!document.activeElement?.matches?.('input, textarea, [contenteditable="true"]'));
     paintTools();
   };
   document.addEventListener('focusin', sync);
@@ -208,7 +215,9 @@ function initTools() {
   // The keyboard: Android makes the page shorter for it (the viewport's interactive-widget, see
   // index.html), so the toolbar sits right over it. iOS doesn't: it draws the keyboard over the page
   // and scrolls the page up under it, which left the toolbar behind the keyboard. So the page takes
-  // the height that is really seen (`--vvh`) and is put back at the top.
+  // the height that is really seen (`--vvh`) and is put back at the top, and what is being typed is
+  // brought back into sight in it (it was under the keyboard when it was low on the screen, like the
+  // title of a board's last card).
   const vv = window.visualViewport;
   if (!vv) return;
   let shown = 0;
@@ -217,14 +226,22 @@ function initTools() {
     document.documentElement.style.setProperty('--vvh', on ? `${Math.round(vv.height)}px` : '');
     if (!on) return;
     if (vv.offsetTop || scrollY) scrollTo(0, 0);
-    // (the text has less room now: the caret stays in sight)
-    if (typing && Math.abs(vv.height - shown) > 1) requestAnimationFrame(() => typing?.commands.scrollIntoView());
+    // (what is typed has less room now: it stays in sight)
+    if (Math.abs(vv.height - shown) > 1) requestAnimationFrame(keepInSight);
     shown = vv.height;
   };
   vv.addEventListener('resize', fit);
   vv.addEventListener('scroll', fit);
   onMobileChange(fit);
   fit();
+}
+
+// The caret of a note's text, or the field being typed in (a card's title, a page's title…), shown in
+// what scrolls around it.
+function keepInSight() {
+  if (typing) return typing.commands.scrollIntoView();
+  const a = document.activeElement;
+  if (a?.matches?.('input, textarea') && !a.closest('.msearch')) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function paintTools() {

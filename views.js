@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=68460d7';
-import * as G from './git.js?v=68460d7';
-import { esc, icon, folderName, store } from './util.js?v=68460d7';
-import { desktop } from './platform.js?v=68460d7';
-import { localPath, sharedPath } from './projects.js?v=68460d7';
-import { pickEmoji } from './emoji.js?v=68460d7';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=68460d7';
+import * as S from './notes-store.js?v=ed058bc';
+import * as G from './git.js?v=ed058bc';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=ed058bc';
+import { desktop } from './platform.js?v=ed058bc';
+import { localPath, sharedPath } from './projects.js?v=ed058bc';
+import { pickEmoji } from './emoji.js?v=ed058bc';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=ed058bc';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -653,19 +653,21 @@ function toggleFocus(c) {
   paint(c); // (a canvas fits the room it has now)
 }
 
-// The parts of a collection that scroll on their own.
-const SCROLLERS = ['.cv-tabs', '.bd', '.vt-wrap'];
+// The parts of a collection that scroll on their own (the body, where the view's height is bounded:
+// focus mode, or a dashboard home with a max height).
+const SCROLLERS = ['.cv-tabs', '.bd', '.vt-wrap', '.cv-body'];
 
 // Where they were scrolled to, for this session, by the database, where it is shown and the view (the
-// view tabs, by the database and where): a view drawn anew is put back there, like a board's column
-// after one of its cards was opened in its place (on a phone) and the board was gone back to, or a
-// view picked again after another one.
+// view tabs, by the database and where): a view drawn anew is put back there (see putBack in util.js),
+// like a board's column after one of its cards was opened in its place (on a phone) and the board was
+// gone back to, or a view picked again after another one. Not while one is being put back there, nor
+// out of sight (not in the page yet, like a database's block being drawn): it would be at its start.
 const scrolledTo = new Map();
 const scrollKey = (c, sel, view = c.view) => `${c.parent} ${c.ctx} ${sel === '.cv-tabs' ? '' : view} ${sel}`;
 function saveScroll(c, x = null) {
   for (const sel of SCROLLERS) {
     const el = x ? (x.matches(sel) ? x : null) : $(sel, c.el);
-    if (el) scrolledTo.set(scrollKey(c, sel), [el.scrollLeft, el.scrollTop]);
+    if (el && !isSettling(el) && el.getClientRects().length) scrolledTo.set(scrollKey(c, sel), [el.scrollLeft, el.scrollTop]);
   }
 }
 
@@ -686,13 +688,13 @@ function paint(c) {
   if (c.view) saveScroll(c);
   // a canvas keeps the keys when it is drawn again
   const focused = !!$('.cvs', c.el)?.contains(document.activeElement);
+  const was = c.view;
   c.view = view.id;
   // a view of a kind this version doesn't know (made by a newer one, on the web or another device)
   // shows the items as a list, so the database is still there
   const known = !!VIEWS[view.type];
   const drag = c.focused ? 'data-tauri-drag-region' : '';
-  c.el.innerHTML = `<div class="cv cv-${c.ctx}">
-    <div class="cv-bar" ${drag}>
+  const bar = `<div class="cv-bar" ${drag}>
       <div class="cv-tabs" ${drag}>${(c.pin ? [view] : col.views).map(v => `<button class="cv-tab ${v === view ? 'on' : ''}" data-view="${v.id}">${icon(v.icon || VIEWS[v.type]?.[1] || 'table')}<span>${esc(v.name)}</span></button>`).join('')}
         ${c.pin ? '' : `<button class="cv-btn" data-cv="add-view" title="Add a view">${icon('plus')}</button>`}</div>
       <span class="spacer" ${drag}></span>
@@ -702,9 +704,20 @@ function paint(c) {
       ${c.ctx === 'page' && !c.focused ? `<button class="cv-btn" data-cv="focus" title="${focusedDb(c.parent) ? 'Show the title again' : 'Full screen: hide the icon and the title, so the views take the page'}">${icon(focusedDb(c.parent) ? 'shrink' : 'expand')}</button>` : ''}
       <button class="cv-btn" data-cv="view-menu" title="View options">${icon('more')}</button>
       <button class="btn-sm" data-cv="new">${icon('plus')}New</button>
-    </div>
-    <div class="cv-body cv-${known ? view.type : 'list'}"></div>
-  </div>`;
+    </div>`;
+  // A board drawn again keeps its scroller, only what is in it is new: Safari on iOS brings a snapping
+  // scroller it has just made back to its first snap point when it is given a position, so on a phone
+  // the board went back to its first column (and the page up to what that column's height allows) each
+  // time it changed, like after a new card's title was typed.
+  const kept = known && view.type === 'board' && was === view.id ? $(':scope > .cv > .cv-body.cv-board > .bd', c.el) : null;
+  if (kept) {
+    const cv = $(':scope > .cv', c.el);
+    cv.className = `cv cv-${c.ctx}`;
+    $(':scope > .cv-bar', cv).outerHTML = bar;
+    for (const x of [...kept.parentElement.children]) if (x !== kept) x.remove();
+  } else {
+    c.el.innerHTML = `<div class="cv cv-${c.ctx}">${bar}<div class="cv-body cv-${known ? view.type : 'list'}"></div></div>`;
+  }
   const body = $('.cv-body', c.el);
   if (!known) {
     body.innerHTML = `<div class="cv-empty">This view needs a newer version of the app: its items are shown as a list.</div><div class="cv-tree"></div>`;
@@ -723,15 +736,23 @@ function paint(c) {
     body.innerHTML = galleryHtml(view, notes);
     fillGallery(c, notes);
   } else {
-    body.innerHTML = boardHtml(col, view, notes, c.editCard);
+    const html = boardHtml(col, view, notes, c.editCard), fresh = kept && document.createElement('template');
+    if (fresh) fresh.innerHTML = html;
+    const bd = fresh?.content.firstElementChild;
+    if (bd?.matches('.bd')) {
+      kept.className = bd.className;
+      kept.replaceChildren(...bd.childNodes);
+    } else {
+      body.innerHTML = html;
+    }
     if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, notes, !!PREVIEWS[view.preview]);
     if (view.stretch) showGaps(c);
   }
   // (a table, board or gallery the search left empty says so)
   if (searched(c) && items.length && !notes.length && view.type !== 'list' && view.type !== 'canvas') body.insertAdjacentHTML('afterbegin', '<div class="cv-empty">No items found</div>');
   for (const sel of SCROLLERS) {
-    const x = $(sel, c.el), at = x && scrolledTo.get(scrollKey(c, sel));
-    if (at) [x.scrollLeft, x.scrollTop] = at;
+    const x = $(sel, c.el);
+    if (x && x !== kept && x !== kept?.parentElement) putBack(x, scrolledTo.get(scrollKey(c, sel)));
   }
   if (typing) {
     const box = $('.cv-q', c.el);
