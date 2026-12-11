@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=fc3efc7';
-import * as G from './git.js?v=fc3efc7';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=fc3efc7';
-import { desktop, isMobile } from './platform.js?v=fc3efc7';
-import { localPath, sharedPath } from './projects.js?v=fc3efc7';
-import { pickEmoji } from './emoji.js?v=fc3efc7';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=fc3efc7';
+import * as S from './notes-store.js?v=d171e25';
+import * as G from './git.js?v=d171e25';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=d171e25';
+import { desktop, isMobile } from './platform.js?v=d171e25';
+import { localPath, sharedPath } from './projects.js?v=d171e25';
+import { pickEmoji } from './emoji.js?v=d171e25';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=d171e25';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 

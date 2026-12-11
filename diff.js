@@ -1,11 +1,11 @@
 // Diff rendering (unified or side-by-side split view), with buttons to stage or unstage each
 // hunk and selectable lines when asked. Submodule changes and Git LFS pointer files are shown
 // as summaries instead, and images, videos... as their versions before and after.
-import { esc, fmtSize } from './util.js?v=fc3efc7';
-import { highlighterFor } from './highlight.js?v=fc3efc7';
-import { parseDiff, canStageParts, MAX_LINES } from './patch.js?v=fc3efc7';
-import { mediaChange, mediaBody, mediaLabel } from './media-diff.js?v=fc3efc7';
-import { diffSizes } from './git.js?v=fc3efc7';
+import { esc, fmtSize } from './util.js?v=d171e25';
+import { highlighterFor } from './highlight.js?v=d171e25';
+import { parseDiff, canStageParts, MAX_LINES } from './patch.js?v=d171e25';
+import { mediaChange, mediaBody, mediaLabel } from './media-diff.js?v=d171e25';
+import { diffSizes } from './git.js?v=d171e25';
 
 // Adds syntax-highlighted html to each line. The old side (context + removed lines) and
 // the new side (context + added lines) are tokenized separately so that a comment or

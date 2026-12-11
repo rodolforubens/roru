@@ -1,20 +1,20 @@
-import * as G from './git.js?v=fc3efc7';
-import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=fc3efc7';
-import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=fc3efc7';
-import { loadMedia } from './media-diff.js?v=fc3efc7';
-import { partialPatch } from './patch.js?v=fc3efc7';
-import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=fc3efc7';
-import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=fc3efc7';
-import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=fc3efc7';
-import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=fc3efc7';
-import * as P from './projects.js?v=fc3efc7';
-import { syncStatus, onSyncStatus } from './mirror.js?v=fc3efc7';
-import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=fc3efc7';
-import * as S from './notes-store.js?v=fc3efc7';
-import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=fc3efc7';
-import * as M from './mobile.js?v=fc3efc7';
-import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=fc3efc7';
-import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems, undoNotes, redoNotes } from './notes.js?v=fc3efc7';
+import * as G from './git.js?v=d171e25';
+import { computeGraph, graphSvg, LANE_W, laneColor } from './graph.js?v=d171e25';
+import { renderDiff, renderSubmodule, parseSubmoduleLog, loadSizes } from './diff.js?v=d171e25';
+import { loadMedia } from './media-diff.js?v=d171e25';
+import { partialPatch } from './patch.js?v=d171e25';
+import { parseConflicts, hasMarkers, resolvedContent, startEdit, renderResolver, renderConflictCard } from './conflict.js?v=d171e25';
+import { esc, splitPath, fmtDate, fmtRelative, debounce, store, icon, fileIcon, pathTree, renderTree, treeCompare, normPath, folderName, plural, rememberScroll } from './util.js?v=d171e25';
+import { initZoom, onZoom, getZoom, resetZoom } from './zoom.js?v=d171e25';
+import { initExplorer, renderExplorer, restoreExplorer, captureExplorer, forgetExplorer, explorerFolder, focusExplorerSearch, revealPath } from './explorer.js?v=d171e25';
+import * as P from './projects.js?v=d171e25';
+import { syncStatus, onSyncStatus } from './mirror.js?v=d171e25';
+import { initDashboard, renderDashboard, updateDashboard, reloadDashboard, addMenuItems } from './dashboard.js?v=d171e25';
+import * as S from './notes-store.js?v=d171e25';
+import { desktop, invoke, isMobile, onMobileChange } from './platform.js?v=d171e25';
+import * as M from './mobile.js?v=d171e25';
+import { configured, initAccount, onAccount, currentUser, signIn, signOut, signInFailure, userName, userAvatar } from './account.js?v=d171e25';
+import { initNotesUi, mountNoteTab, leaveNoteTab, releasePages, renderHomeNote, renderNoteTree, renderNotesPanel, openNote, newNote, newDatabase, databaseKinds, closePeek, noteTitle, noteIcon, noteMenuItems, undoNotes, redoNotes } from './notes.js?v=d171e25';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -34,6 +34,7 @@ const state = {
   commitFiles: [],
   commitFile: null,
   fileFilter: '',           // filter for the unstaged/staged lists
+  commitFilter: '',         // filter for the files of the selected commit (kept from one commit to the next)
   branchFilter: '',         // filter for the sidebar branches
   commitMsg: '',
   amend: false,
@@ -600,6 +601,7 @@ function captureUi() {
     amend: state.amend,
     mergeMsg: state.mergeMsg,
     fileFilter: state.fileFilter,
+    commitFilter: state.commitFilter,
     branchFilter: state.branchFilter,
     selectedSha: state.selected != null ? state.log[state.selected]?.sha ?? null : null,
   };
@@ -697,6 +699,7 @@ async function activateRepo(root) {
   state.commitFile = null;
   state.sel = emptySel();
   state.fileFilter = ui.fileFilter || '';
+  state.commitFilter = ui.commitFilter || '';
   state.branchFilter = ui.branchFilter || '';
   $('#branch-filter').value = state.branchFilter;
   state.commitMsg = ui.commitMsg || '';
@@ -2006,6 +2009,7 @@ function revealCommit(sha, path = null) {
   if (idx < 0) return toast('Commit is outside the loaded history');
   state.selected = idx;
   state.commitFile = path ? { path } : null;
+  if (path && !commitFileMatches({ path })) state.commitFilter = '';
   setView('history');
 }
 
@@ -2127,12 +2131,15 @@ function renderHistory() {
       </div>
       <div class="splitter h" data-split="commits-h"></div>
       <div class="detail">
-        <div class="detail-left"><div class="commit-meta"></div><div class="file-list" tabindex="0"></div></div>
+        <div class="detail-left"><div class="commit-meta"></div>
+          <div class="files-filter"><label class="filter-box">${icon('search')}<input type="search" id="commit-file-filter" placeholder="Filter files  (Ctrl+F)" spellcheck="false"></label></div>
+          <div class="file-list" tabindex="0"></div></div>
         <div class="splitter v" data-split="detail-w"></div>
         <div class="diff-pane"><div class="placeholder">Select a commit</div></div>
       </div>
     </div>`;
     root = $('.history');
+    $('#commit-file-filter').value = state.commitFilter;
     bindSplitters(root);
     bindHistoryEvents(root);
     state.logDirty = true;
@@ -2278,13 +2285,22 @@ function bindHistoryEvents(root) {
     if (row) showCommitFile(+row.dataset.i);
   });
   files.addEventListener('keydown', e => {
-    const cur = state.commitFiles.indexOf(state.commitFile);
     const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const n = Math.max(0, Math.min(state.commitFiles.length - 1, cur + d));
-    showCommitFile(n);
-    files.children[n]?.scrollIntoView({ block: 'nearest' });
+    const shown = shownCommitFiles(), cur = shown.indexOf(state.commitFiles.indexOf(state.commitFile));
+    const k = shown[Math.max(0, Math.min(shown.length - 1, cur + d))];
+    if (k == null) return;
+    showCommitFile(k);
+    files.querySelector(`[data-i="${k}"]`)?.scrollIntoView({ block: 'nearest' });
+  });
+
+  const filter = $('#commit-file-filter', root);
+  const applyFilter = value => { filter.value = value; state.commitFilter = value.trim(); renderCommitFiles(); };
+  filter.addEventListener('input', () => applyFilter(filter.value));
+  filter.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && filter.value) { e.preventDefault(); applyFilter(''); }
+    else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); files.focus(); }
   });
   files.addEventListener('contextmenu', e => {
     e.preventDefault();
@@ -2339,12 +2355,29 @@ async function selectCommit(i, { scroll = false, force = false } = {}) {
         <dt>Parents</dt><dd>${parents}</dd>
       </dl>`;
     state.commitFiles = files;
-    $('.history .file-list').innerHTML = files.length ? files.map((f, k) => fileRow(f, k)).join('') : '<div class="list-empty">No changed files</div>';
-    const keep = state.commitFile ? files.findIndex(f => f.path === state.commitFile.path) : -1;
-    showCommitFile(Math.max(0, keep));
+    renderCommitFiles();
   } catch (e) {
     toast('Failed to load commit', 'error', e.message);
   }
+}
+
+// The selected commit's files the filter lets through (a renamed file by either name), as their
+// indexes in state.commitFiles, which the rows keep in `data-i`.
+const commitFileMatches = f => matches(f.path, state.commitFilter) || (!!f.orig && matches(f.orig, state.commitFilter));
+const shownCommitFiles = () => state.commitFiles.flatMap((f, k) => (commitFileMatches(f) ? [k] : []));
+
+// Lists the selected commit's files the filter lets through. The file in the diff stays while it is
+// listed (one of the same path, when another commit was selected), else the first one listed shows.
+function renderCommitFiles() {
+  const list = $('.history .file-list');
+  if (!list) return;
+  const files = state.commitFiles, shown = shownCommitFiles();
+  list.innerHTML = !files.length ? '<div class="list-empty">No changed files</div>'
+    : !shown.length ? `<div class="list-empty">No files match "${esc(state.commitFilter)}"</div>`
+    : shown.map(k => fileRow(files[k], k)).join('');
+  const keep = state.commitFile ? shown.find(k => files[k].path === state.commitFile.path) : undefined;
+  if (keep != null && files[keep] === state.commitFile) list.querySelector(`[data-i="${keep}"]`)?.classList.add('selected');
+  else showCommitFile(keep ?? shown[0] ?? -1);
 }
 
 // `depth` is set in folder mode: the row is indented and shows only the file name.
@@ -2361,7 +2394,11 @@ async function showCommitFile(k) {
   const f = state.commitFiles[k];
   const pane = $('.history .diff-pane');
   document.querySelectorAll('.history .file-row.selected').forEach(el => el.classList.remove('selected'));
-  if (!f) { state.commitFile = null; pane.innerHTML = '<div class="placeholder">No file</div>'; return; }
+  if (!f) {
+    state.commitFile = null;
+    pane.innerHTML = `<div class="placeholder">${state.commitFiles.length ? 'No file matches the filter' : 'No file'}</div>`;
+    return;
+  }
   state.commitFile = f;
   $(`.history .file-row[data-i="${k}"]`)?.classList.add('selected');
   const token = selectToken;
@@ -3636,10 +3673,11 @@ function initKeys() {
       cycleTab(e.key === 'PageUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1);
     }
     else if (ctrl && e.key.toLowerCase() === 'f' && state.repo) {
-      // Ctrl+F searches the explorer, filters files in Local changes and branches everywhere else
+      // Ctrl+F searches the explorer, filters the files in Local changes and the selected commit's
+      // in the history, and the branches when neither is shown
       e.preventDefault();
       if (state.mode === 'explorer') return focusExplorerSearch();
-      const input = (state.view === 'changes' && $('#file-filter')) || $('#branch-filter');
+      const input = $(state.view === 'changes' ? '#file-filter' : '#commit-file-filter') || $('#branch-filter');
       input.focus();
       input.select();
     }
