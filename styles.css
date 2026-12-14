@@ -1438,6 +1438,35 @@ body.note-page .git-side, body.note-page .ex-side, body:not(.note-page) .note-si
 .cv-search input::-webkit-search-cancel-button { display: none; }
 .cv-search .cv-btn { width: 22px; height: 22px; }
 .cvs-node.cvs-miss { opacity: .25; }
+.cv-btn.on { color: var(--accent); }
+/* the filters of a view, as chips under its bar (see "filters" in views.js) */
+.cv-filters { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 8px; }
+.cv-fchip, .cv-fadd {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 320px; height: 26px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: 13px; background: none; color: var(--text-2); cursor: pointer; font-size: 12px; white-space: nowrap;
+}
+.cv-fchip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-fchip .ic, .cv-fadd .ic { width: 12px; height: 12px; flex: none; }
+.cv-fchip:hover, .cv-fadd:hover { background: var(--hover); color: var(--text); }
+.cv-fchip.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.cv-fchip.on:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cv-fmode { color: var(--text-2); }
+.cv-fadd { border-color: transparent; color: var(--text-3); }
+/* a filter's editor */
+.opt-pop.flt-pop { width: 300px; }
+.flt-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px 10px; font-size: 12.5px; }
+.flt-head > .ic { width: 13px; height: 13px; flex: none; color: var(--text-3); }
+.flt-head b { min-width: 0; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.flt-head .opt-more { display: grid; }
+.flt-sel {
+  min-width: 0; height: 26px; padding: 0 4px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; outline: none;
+}
+.flt-sel:focus { border-color: var(--accent); }
+.flt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px; }
+.flt-row .opt-q { flex: 1 1 110px; min-width: 0; margin: 0; }
+.flt-row .flt-sel { height: 31px; }
+.flt-pop > .opt-list { padding-top: 4px; }
 
 /* focus mode: a view takes the whole window, the tab bar included (see setFocused in views.js). The
    scrollers of the pages and dashboards stop being containers while one does, or it would stay
@@ -1487,20 +1516,27 @@ body:has(.cv-focus) #peek.side:not([hidden]) { position: fixed; }
 }
 
 /* table */
+/* (the columns have the widths of the <col>s, see tableHtml in views.js; the table is as wide as they
+   are, at least the view's width, the last column taking the rest) */
 .vt-wrap { overflow-x: auto; }
-.vt { min-width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.vt { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; }
 .vt th, .vt td {
-  height: 34px; max-width: 280px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+  height: 34px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
   border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
 }
-.vt th:last-child, .vt td:last-child { border-right: none; }
-.vt th { font-size: 12.5px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.vt th:last-child, .vt td:last-child, .vt th.vt-addcol, .vt td.vt-fill { border-right: none; }
+.vt th { position: relative; font-size: 12.5px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.vt th.vt-end { cursor: default; }
+.vt th.vt-end:hover { background: none; }
+/* the grip at the right edge of a column's header that resizes it */
+.vt-rs { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; }
+.vt-rs::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity .1s; }
+.vt-rs:hover::after, .vt-rs.on::after { opacity: 1; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none; }
 .vt th:hover { background: var(--hover); }
 .vt th .ic { width: 13px; height: 13px; margin-right: 6px; color: var(--text-3); vertical-align: -2px; }
 .vt th .vt-sort { margin: 0 0 0 4px; color: var(--accent); }
-.vt .vt-title { min-width: 220px; width: 300px; }
-.vt td.vt-cell { min-width: 130px; width: 170px; cursor: pointer; }
-.vt td.pt-checkbox, .vt th.pt-checkbox { min-width: 90px; width: 100px; }
+.vt td.vt-cell { cursor: pointer; }
 .vt td.vt-cell:hover { background: var(--hover); }
 .vt td.editing { padding: 0; box-shadow: inset 0 0 0 2px var(--accent); }
 .vt td.vt-cell .opt + .opt { margin-left: 4px; }
@@ -1515,7 +1551,7 @@ body:has(.cv-focus) #peek.side:not([hidden]) { position: fixed; }
 }
 .vt-open:hover { color: var(--text); border-color: var(--text-3); }
 .vt tr:hover .vt-open { display: inline-block; }
-.vt th.vt-addcol { width: 40px; min-width: 40px; text-align: center; }
+.vt th.vt-addcol { padding: 0; text-align: center; }
 .vt th.vt-addcol .ic { margin: 0; }
 .vt-new {
   display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px;
@@ -1965,7 +2001,7 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
 .dash-home[data-height]:not(:has(.cv-focus)) .np-db .np-doc,
 .dash-home[data-height]:not(:has(.cv-focus)) .np-db .np-children,
 .dash-home[data-height]:not(:has(.cv-focus)) .np-db .cv { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; }
-.dash-home[data-height]:not(:has(.cv-focus)) .np-db .cv-bar { flex: none; }
+.dash-home[data-height]:not(:has(.cv-focus)) .np-db .cv-bar, .dash-home[data-height]:not(:has(.cv-focus)) .np-db .cv-filters { flex: none; }
 .dash-home[data-height]:not(:has(.cv-focus)) .np-db .cv-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
 .dash-home[data-height]:not(:has(.cv-focus)) .cvs { height: calc(var(--hm-max) - 44px); }
 
@@ -2025,6 +2061,7 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
   .nt-acts { display: flex; }
   .vt-open { display: inline-block; }
   .opt-more { display: grid; }
+  .vt-rs { width: 14px; }
   .np-props:not(.has) .pp-add, .cv-min .cv-link + .cv-link, .lk-more { opacity: 1; }
   .nt-btn { width: 30px; height: 30px; }
 }
@@ -2133,7 +2170,7 @@ html.mobile .bd-col { width: calc(100vw - 72px); }
 /* databases take the whole width of the phone: their bar and lists keep the text's margin, and
    boards and tables scroll from it to the edges */
 html.mobile .np-wide .np-children, html.mobile .np-wide .note-prose .db-block { --wide: 100cqw; }
-html.mobile .np-wide .cv-bar, html.mobile .np-wide .cv-body.cv-list, html.mobile .np-wide .cv-empty { margin-left: 16px; margin-right: 16px; }
+html.mobile .np-wide .cv-bar, html.mobile .np-wide .cv-filters, html.mobile .np-wide .cv-body.cv-list, html.mobile .np-wide .cv-empty { margin-left: 16px; margin-right: 16px; }
 html.mobile .np-wide .bd { padding: 0 16px 8px; scroll-padding: 0 16px; }
 html.mobile .np-wide .vt-wrap { padding: 0 16px; }
 

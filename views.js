@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=d171e25';
-import * as G from './git.js?v=d171e25';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=d171e25';
-import { desktop, isMobile } from './platform.js?v=d171e25';
-import { localPath, sharedPath } from './projects.js?v=d171e25';
-import { pickEmoji } from './emoji.js?v=d171e25';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=d171e25';
+import * as S from './notes-store.js?v=6f42fe7';
+import * as G from './git.js?v=6f42fe7';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=6f42fe7';
+import { desktop, isMobile } from './platform.js?v=6f42fe7';
+import { localPath, sharedPath } from './projects.js?v=6f42fe7';
+import { pickEmoji } from './emoji.js?v=6f42fe7';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=6f42fe7';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -81,7 +81,7 @@ async function addPictures(c, files) {
   for (const file of files) {
     const base = (file.name || '').replace(/\.[^.]+$/, '').trim();
     const title = /^(image|img|screenshot.*|pasted.*|\d*)$/i.test(base) ? '' : base;
-    const item = S.createNote({ space: c.space, parent: c.parent, title });
+    const item = S.createNote({ space: c.space, parent: c.parent, title, props: newValues(c) });
     try {
       await host.addImage(item.id, file);
     } catch (err) {
@@ -201,11 +201,14 @@ function editTitle(cell, id, done = null) {
 
 let picker = null;
 
+// (`done`, if any, saves what was typed in it)
 function closePicker() {
   if (!picker) return;
-  picker.el.remove();
-  removeEventListener('mousedown', picker.outside, true);
+  const p = picker;
   picker = null;
+  p.done?.();
+  p.el.remove();
+  removeEventListener('mousedown', p.outside, true);
 }
 
 // A picker below `anchor`: a search box and a list. It closes on Escape or a click elsewhere.
@@ -593,6 +596,10 @@ export function renderCollection(el, opts) {
   Object.assign(c, opts);
   // in focus mode, the items open as the database says for it (Ctrl+click: a new tab, as always)
   c.open = (id, e, from) => (c.focused && !(e?.ctrlKey || e?.metaKey) ? host.peek(id, focusOpenOf(c.parent)) : opts.open(id, e, from));
+  // a new item gets the values the view's filters ask for, so it stays in the view (what the caller
+  // gives, like a board's column, wins)
+  c.create = (props, open) => opts.create({ ...newValues(c), ...props }, open);
+  if (opts.createDatabase) c.createDatabase = (type, props, open) => opts.createDatabase(type, { ...newValues(c), ...props }, open);
   paint(c);
 }
 
@@ -673,13 +680,18 @@ function saveScroll(c, x = null) {
 }
 
 function paint(c) {
-  // (and while something is dragged on a canvas)
-  if (editing(c.el) || c.canvas?.busy) { c.dirty = true; return; }
+  // (and while something is dragged on a canvas, or a table's column resized)
+  if (editing(c.el) || c.canvas?.busy || c.resizing) { c.dirty = true; return; }
   c.dirty = false;
   const key = S.collectionKey(c.space, c.parent), col = S.getCollection(key), view = activeView(col, c);
   const items = S.childrenOf(c.space, c.parent);
-  // (a canvas keeps every item, the ones the search doesn't find dimmed: see dimCanvas)
-  const notes = view.type === 'canvas' ? items : found(c, items, col.schema);
+  // the items the view's filters let through, and of those the ones the search finds (a canvas keeps
+  // every item, the others dimmed: see dimCanvas); a new item whose title is typed on the view shows
+  // until it is (see typeTitle)
+  const shown = filtered(view, items, col.schema);
+  let notes = view.type === 'canvas' ? items : found(c, shown, col.schema);
+  if (c.keep && !notes.some(n => n.id === c.keep) && items.some(n => n.id === c.keep)) notes = items.filter(n => n.id === c.keep || notes.includes(n));
+  const narrowed = searched(c) || shown !== items;
   // the search box keeps its focus and caret as the view is drawn again
   const q = $('.cv-q', c.el), typing = q && q === document.activeElement ? [q.selectionStart, q.selectionEnd] : null;
   // (a card in edit mode that isn't on the board anymore: gone, or another view shown)
@@ -699,13 +711,14 @@ function paint(c) {
       <div class="cv-tabs" ${drag}>${(c.pin ? [view] : col.views).map(v => `<button class="cv-tab ${v === view ? 'on' : ''}" data-view="${v.id}">${icon(v.icon || VIEWS[v.type]?.[1] || 'table')}<span>${esc(v.name)}</span></button>`).join('')}
         ${c.pin ? '' : `<button class="cv-btn" data-cv="add-view" title="Add a view">${icon('plus')}</button>`}</div>
       <span class="spacer" ${drag}></span>
+      <button class="cv-btn ${view.filters?.length ? 'on' : ''}" data-cv="filter" title="Filter the items by their properties">${icon('filter')}</button>
       ${c.searching ? `<label class="cv-search">${icon('search')}<input type="search" class="cv-q" placeholder="Search the items" spellcheck="false" value="${esc(c.q || '')}"><button class="cv-btn" data-cv="search-close" title="Close the search (Esc)">${icon('close')}</button></label>`
         : `<button class="cv-btn" data-cv="search" title="Search the items: their titles, properties and text">${icon('search')}</button>`}
       <button class="cv-btn" data-cv="focus-mode" title="${c.focused ? `Leave the focus mode (Esc${desktop ? ' or F11' : ''})` : `Focus mode: the view takes the whole window${desktop ? ' (F11)' : ''}`}">${icon(c.focused ? 'unfocus' : 'focus')}</button>
       ${c.ctx === 'page' && !c.focused ? `<button class="cv-btn" data-cv="focus" title="${focusedDb(c.parent) ? 'Show the title again' : 'Full screen: hide the icon and the title, so the views take the page'}">${icon(focusedDb(c.parent) ? 'shrink' : 'expand')}</button>` : ''}
       <button class="cv-btn" data-cv="view-menu" title="View options">${icon('more')}</button>
       <button class="btn-sm" data-cv="new">${icon('plus')}New</button>
-    </div>`;
+    </div>${filtersHtml(col, view)}`;
   // A board drawn again keeps its scroller, only what is in it is new: Safari on iOS can take back a
   // position given to a scroller it has just made, so on a phone the board went back to its first
   // column (and the page up to what that column's height allows) each time it changed, like after a
@@ -714,6 +727,7 @@ function paint(c) {
   if (kept) {
     const cv = $(':scope > .cv', c.el);
     cv.className = `cv cv-${c.ctx}`;
+    $(':scope > .cv-filters', cv)?.remove();
     $(':scope > .cv-bar', cv).outerHTML = bar;
     for (const x of [...kept.parentElement.children]) if (x !== kept) x.remove();
   } else {
@@ -726,13 +740,13 @@ function paint(c) {
   } else if (view.type === 'list') {
     // (with a "New" at its end, like the table's: the item's title is typed in its row)
     body.innerHTML = `<div class="cv-tree"></div><button class="vt-new" data-cv="new-row">${icon('plus')}New</button>`;
-    if (notes.length || c.ctx === 'panel') host.mountTree($('.cv-tree', body), c.space, { parent: c.parent, open: c.open, only: searched(c) ? new Set(notes.map(n => n.id)) : null });
+    if (notes.length || c.ctx === 'panel') host.mountTree($('.cv-tree', body), c.space, { parent: c.parent, open: c.open, only: narrowed ? new Set(notes.map(n => n.id)) : null });
     else $('.cv-tree', body).innerHTML = `<div class="cv-empty">${items.length ? 'No items found' : 'No items yet'}</div>`;
   } else if (view.type === 'table') {
     body.innerHTML = tableHtml(col, view, notes);
   } else if (view.type === 'canvas') {
     mountCanvas(body, c, { key, view, items: notes, host, repaint: () => paint(c), focus: focused });
-    dimCanvas(c, body, items, col.schema);
+    dimCanvas(c, body, items, view, col.schema);
   } else if (view.type === 'gallery') {
     body.innerHTML = galleryHtml(view, notes);
     fillGallery(c, notes);
@@ -749,8 +763,8 @@ function paint(c) {
     if (view.stretch || PREVIEWS[view.preview]) fillSnippets(c, notes, !!PREVIEWS[view.preview]);
     if (view.stretch) showGaps(c);
   }
-  // (a table, board or gallery the search left empty says so)
-  if (searched(c) && items.length && !notes.length && view.type !== 'list' && view.type !== 'canvas') body.insertAdjacentHTML('afterbegin', '<div class="cv-empty">No items found</div>');
+  // (a table, board or gallery the search or the filters left empty says so)
+  if (narrowed && items.length && !notes.length && view.type !== 'list' && view.type !== 'canvas') body.insertAdjacentHTML('afterbegin', `<div class="cv-empty">${searched(c) ? 'No items found' : 'No items match the filters'}</div>`);
   for (const sel of SCROLLERS) {
     const x = $(sel, c.el);
     if (x && x !== kept && x !== kept?.parentElement) putBack(x, scrolledTo.get(scrollKey(c, sel)));
@@ -805,11 +819,12 @@ function readTexts(c, ids) {
     });
 }
 
-// A canvas keeps its items where they are: the copies of the ones the search doesn't find (and the
-// canvas's own elements) are dimmed.
-function dimCanvas(c, body, items, schema) {
-  if (!searched(c)) return;
-  const hits = new Set(found(c, items, schema).map(n => n.id));
+// A canvas keeps its items where they are: the copies of the ones the search doesn't find or the
+// filters leave out (and the canvas's own elements) are dimmed.
+function dimCanvas(c, body, items, view, schema) {
+  const shown = filtered(view, items, schema);
+  if (!searched(c) && shown === items) return;
+  const hits = new Set(found(c, shown, schema).map(n => n.id));
   body.querySelectorAll('.cvs-node').forEach(x => x.classList.toggle('cvs-miss', !hits.has(x.dataset.item)));
 }
 
@@ -823,6 +838,258 @@ function closeSearch(c) {
   c.searching = false;
   c.q = '';
   paint(c);
+}
+
+// ---------- filters ----------
+
+// A view's filters (`filters`: [{ id, prop, op, value }], kept in the view, so on every device): the
+// view shows the items that pass all of them, or any of them (`filterAny`). The title is filtered as
+// the property 'title'. A filter without a value yet (or whose options are gone) doesn't count. Dates
+// are compared with a day, or one said from today ('today', 'week-ago'…). They are shown as chips under
+// the view's bar, each opening an editor (filterEditor) where its condition and value are changed.
+const TITLE = { id: 'title', name: 'Name', type: 'title' };
+const OPS = {
+  text: [['has', 'contains'], ['not-has', 'does not contain'], ['is', 'is'], ['is-not', 'is not'], ['starts', 'starts with'], ['ends', 'ends with'], ['empty', 'is empty'], ['filled', 'is not empty']],
+  number: [['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<'], ['ge', '≥'], ['le', '≤'], ['empty', 'is empty'], ['filled', 'is not empty']],
+  select: [['is', 'is'], ['is-not', 'is not'], ['empty', 'is empty'], ['filled', 'is not empty']],
+  multi: [['has', 'contains'], ['not-has', 'does not contain'], ['empty', 'is empty'], ['filled', 'is not empty']],
+  date: [['is', 'is'], ['before', 'is before'], ['after', 'is after'], ['to', 'is on or before'], ['from', 'is on or after'], ['empty', 'is empty'], ['filled', 'is not empty']],
+  checkbox: [['checked', 'is checked'], ['unchecked', 'is unchecked']],
+  branch: [['has', 'contains'], ['not-has', 'does not contain'], ['is', 'is'], ['empty', 'is empty'], ['filled', 'is not empty']],
+};
+const opsOf = p => OPS[p.type === 'title' || p.type === 'url' ? 'text' : p.type] || OPS.text;
+const NO_VALUE = new Set(['empty', 'filled', 'checked', 'unchecked']);
+const RELATIVE = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday', 'week-ago': 'One week ago', 'week-ahead': 'One week from now', 'month-ago': 'One month ago', 'month-ahead': 'One month from now' };
+const SHIFTS = { tomorrow: [0, 1], yesterday: [0, -1], 'week-ago': [0, -7], 'week-ahead': [0, 7], 'month-ago': [-1, 0], 'month-ahead': [1, 0] };
+const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+const propIcon = p => (p.type === 'title' ? 'text' : TYPES[p.type]?.[1] || 'text');
+
+// A date filter's day ("YYYY-MM-DD"), the relative ones counted from today.
+function dayOf(value) {
+  if (!RELATIVE[value]) return value;
+  const d = new Date(), [months, days] = SHIFTS[value] || [0, 0];
+  d.setMonth(d.getMonth() + months, d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const ruleProp = (schema, r) => (r.prop === 'title' ? TITLE : schema.find(p => p.id === r.prop) || null);
+const optionIds = (p, value) => [].concat(value ?? []).filter(id => p.options?.some(o => o.id === id));
+
+// Whether a filter counts: its property is there, its condition is one of its type's, and it has a value.
+function ready(r, p) {
+  if (!p || !opsOf(p).some(([op]) => op === r.op)) return false;
+  if (NO_VALUE.has(r.op)) return true;
+  if (hasOptions(p)) return optionIds(p, r.value).length > 0;
+  if (p.type === 'number') return r.value !== '' && r.value != null && Number.isFinite(Number(r.value));
+  if (p.type === 'date') return !!RELATIVE[r.value] || /^\d{4}-\d{2}-\d{2}$/.test(r.value || '');
+  return !!String(r.value ?? '').trim();
+}
+
+// The filters of a view that count, with their properties.
+const rulesOf = (view, schema) => (view.filters || []).map(r => [r, ruleProp(schema, r)]).filter(([r, p]) => ready(r, p));
+
+function passes(r, p, n) {
+  const v = p.type === 'title' ? n.title : n.props?.[p.id];
+  const empty = v == null || v === '' || (Array.isArray(v) && !v.length);
+  switch (r.op) {
+    case 'empty': return empty;
+    case 'filled': return !empty;
+    case 'checked': return !!v;
+    case 'unchecked': return !v;
+  }
+  if (p.type === 'select') return optionIds(p, r.value).includes(v) === (r.op === 'is');
+  if (p.type === 'multi') return [].concat(v ?? []).some(x => optionIds(p, r.value).includes(x)) === (r.op === 'has');
+  if (p.type === 'number') {
+    if (empty) return r.op === 'ne';
+    const a = Number(v), b = Number(r.value);
+    return { eq: a === b, ne: a !== b, gt: a > b, lt: a < b, ge: a >= b, le: a <= b }[r.op] ?? true;
+  }
+  if (p.type === 'date') {
+    if (empty) return false;
+    const a = String(v).slice(0, 10), d = dayOf(r.value);
+    return { is: a === d, before: a < d, after: a > d, to: a <= d, from: a >= d }[r.op] ?? true;
+  }
+  // text, URLs, titles and branches (by name), accents and case aside
+  const s = plain(p.type === 'branch' ? v?.name ?? '' : v ?? '').trim(), q = plain(r.value).trim();
+  return { has: s.includes(q), 'not-has': !s.includes(q), is: s === q, 'is-not': s !== q, starts: s.startsWith(q), ends: s.endsWith(q) }[r.op] ?? true;
+}
+
+// The notes a view's filters let through (the same list when it has none that count).
+function filtered(view, notes, schema) {
+  const rules = rulesOf(view, schema);
+  if (!rules.length) return notes;
+  return notes.filter(n => (view.filterAny ? rules.some(([r, p]) => passes(r, p, n)) : rules.every(([r, p]) => passes(r, p, n))));
+}
+
+// The values a new item made in a filtered view gets, so it stays in it, like in Notion: the ones the
+// filters that name a value ask for (with any of them enough, the first one).
+function filterValues(view, schema) {
+  const out = {};
+  for (const [r, p] of rulesOf(view, schema)) {
+    if (p.type === 'title' || p.id in out) continue;
+    let v = null;
+    if (p.type === 'select' && r.op === 'is') v = optionIds(p, r.value)[0];
+    else if (p.type === 'multi' && r.op === 'has') v = optionIds(p, r.value);
+    else if (p.type === 'checkbox' && r.op === 'checked') v = true;
+    else if ((p.type === 'text' || p.type === 'url') && ['is', 'has', 'starts', 'ends'].includes(r.op)) v = String(r.value).trim();
+    else if (p.type === 'number' && ['eq', 'ge', 'le'].includes(r.op)) v = Number(r.value);
+    else if (p.type === 'date' && ['is', 'to', 'from'].includes(r.op)) v = dayOf(r.value);
+    if (v == null) continue;
+    out[p.id] = v;
+    if (view.filterAny) break;
+  }
+  return out;
+}
+
+const newValues = c => {
+  const col = S.getCollection(S.collectionKey(c.space, c.parent));
+  return filterValues(activeView(col, c), col.schema);
+};
+
+// What a filter's chip says: "Status: Done", "Name: contains roru", "Due: is before Today"…
+function ruleLabel(r, p) {
+  if (!ready(r, p)) return p.name;
+  const op = opsOf(p).find(([o]) => o === r.op)[1];
+  if (NO_VALUE.has(r.op)) return `${p.name}: ${op}`;
+  const value = hasOptions(p) ? optionIds(p, r.value).map(id => p.options.find(o => o.id === id).name).join(', ')
+    : p.type === 'date' ? RELATIVE[r.value] || dateFmt.format(new Date(r.value + 'T00:00'))
+    : String(r.value).trim();
+  return `${p.name}: ${p.type === 'select' && r.op === 'is' ? '' : `${op} `}${value}`;
+}
+
+// The row of chips under a view's bar, one per filter (the ones that count highlighted), with the
+// choice between all and any of them, and a button to add one.
+function filtersHtml(col, view) {
+  const list = (view.filters || []).map(r => [r, ruleProp(col.schema, r)]).filter(([, p]) => p);
+  if (!list.length) return '';
+  return `<div class="cv-filters">
+      ${list.length > 1 ? `<button class="cv-fchip cv-fmode" data-cv="filter-mode" title="Whether the items shown pass all the filters or any of them">${view.filterAny ? 'Any of' : 'All of'}${icon('down')}</button>` : ''}
+      ${list.map(([r, p]) => `<button class="cv-fchip ${ready(r, p) ? 'on' : ''}" data-cv="filter-rule" data-rule="${esc(r.id)}" title="${ready(r, p) ? 'Change or remove the filter' : 'Give the filter a value: until then it shows every item'}">${icon(propIcon(p))}<span>${esc(ruleLabel(r, p))}</span>${icon('down')}</button>`).join('')}
+      <button class="cv-fadd" data-cv="filter-add">${icon('plus')}Add filter</button>
+    </div>`;
+}
+
+// The menu of the bar's filter button: a filter by a property (then its editor opens), or none.
+function filterMenu(c, x, y) {
+  const key = S.collectionKey(c.space, c.parent), col = S.getCollection(key), view = activeView(col, c);
+  host.showMenu(x, y, [
+    { label: 'Filter by', disabled: true, run: () => {} },
+    ...[TITLE, ...col.schema].map(p => ({ label: p.name, run: () => addFilter(c, key, view.id, p) })),
+    ...(view.filters?.length ? ['-', { label: 'Remove all filters', danger: true, run: () => S.updateView(key, view.id, { filters: null, filterAny: null }) }] : []),
+  ]);
+}
+
+function addFilter(c, key, viewId, p) {
+  const view = S.getCollection(key).views.find(v => v.id === viewId);
+  if (!view) return;
+  const r = { id: newId(), prop: p.id, op: opsOf(p)[0][0], value: hasOptions(p) ? [] : '' };
+  S.updateView(key, viewId, { filters: [...(view.filters || []), r] });
+  const chipEl = c.el.querySelector(`.cv-fchip[data-rule="${CSS.escape(r.id)}"]`);
+  if (chipEl) filterEditor(chipEl, key, viewId, r.id);
+}
+
+function removeFilter(key, viewId, ruleId) {
+  const view = S.getCollection(key).views.find(v => v.id === viewId);
+  const rest = (view?.filters || []).filter(r => r.id !== ruleId);
+  S.updateView(key, viewId, rest.length ? { filters: rest } : { filters: null, filterAny: null });
+}
+
+// (a press on the chip whose editor is open closes it, and doesn't open it again)
+let closedRule = null;
+
+// The editor of a filter, below its chip: its property, its condition and its value (options checked
+// in a list, a day or one counted from today, or what is typed, applied as it is typed), and a button
+// that removes it. The view follows each change; it closes on Escape, Enter or a click elsewhere.
+function filterEditor(anchor, key, viewId, ruleId) {
+  closePicker();
+  const el = document.createElement('div');
+  el.className = 'opt-pop flt-pop';
+  document.body.append(el);
+  const viewOf = () => S.getCollection(key).views.find(v => v.id === viewId);
+  const ruleOf = () => viewOf()?.filters?.find(r => r.id === ruleId);
+  const propNow = () => { const r = ruleOf(); return r ? ruleProp(S.getCollection(key).schema, r) : null; };
+  const save = changes => {
+    const v = viewOf();
+    if (v?.filters?.some(r => r.id === ruleId)) S.updateView(key, viewId, { filters: v.filters.map(r => (r.id === ruleId ? { ...r, ...changes } : r)) });
+  };
+  // what is typed is applied a moment after the typing stops (or as the editor closes)
+  let timer = 0, typed = null;
+  const flush = () => {
+    clearTimeout(timer);
+    if (typed != null) save({ value: typed });
+    typed = null;
+  };
+
+  const draw = () => {
+    const r = ruleOf(), p = propNow();
+    if (!r || !p) return closePicker();
+    const needs = !NO_VALUE.has(r.op);
+    let value = '';
+    if (needs && hasOptions(p)) {
+      const ids = optionIds(p, r.value);
+      value = `<div class="opt-list">${p.options.map(o => `<div class="opt-item ${ids.includes(o.id) ? 'on' : ''}" data-opt="${esc(o.id)}">${chip(o)}<span class="spacer"></span>${ids.includes(o.id) ? icon('check') : ''}</div>`).join('') || '<div class="opt-hint">The property has no options yet</div>'}</div>`;
+    } else if (needs && p.type === 'date') {
+      const rel = RELATIVE[r.value] ? r.value : '';
+      value = `<div class="flt-row"><select class="flt-sel flt-rel">${[['', 'Exact date'], ...Object.entries(RELATIVE)].map(([k, name]) => `<option value="${k}" ${k === rel ? 'selected' : ''}>${name}</option>`).join('')}</select>
+        ${rel ? '' : `<input type="date" class="opt-q flt-in" value="${esc(r.value || '')}">`}</div>`;
+    } else if (needs) {
+      value = `<input class="opt-q flt-in" ${p.type === 'number' ? 'type="number" placeholder="A number"' : 'placeholder="Type a value"'} spellcheck="false" value="${esc(r.value ?? '')}">`;
+    }
+    el.innerHTML = `<div class="flt-head">${icon(propIcon(p))}<b>${esc(p.name)}</b>
+        <select class="flt-sel flt-op">${opsOf(p).map(([o, name]) => `<option value="${o}" ${o === r.op ? 'selected' : ''}>${esc(capital(name))}</option>`).join('')}</select>
+        <span class="spacer"></span><button class="opt-more flt-del" title="Remove the filter">${icon('trash')}</button></div>${value}`;
+    const input = $('.flt-in', el);
+    if (input && input.type !== 'date') {
+      input.focus();
+      // (the caret at the end; a number's box has no caret to place)
+      if (input.type === 'text') input.setSelectionRange(input.value.length, input.value.length);
+    }
+  };
+
+  el.addEventListener('change', e => {
+    if (e.target.matches('.flt-op')) { flush(); save({ op: e.target.value }); draw(); }
+    else if (e.target.matches('.flt-rel')) { save({ value: e.target.value }); draw(); }
+    else if (e.target.matches('.flt-in[type="date"]')) save({ value: e.target.value });
+  });
+  el.addEventListener('input', e => {
+    if (!e.target.matches('.flt-in') || e.target.type === 'date') return;
+    typed = e.target.value;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 250);
+  });
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || (e.key === 'Enter' && e.target.matches('.flt-in'))) {
+      e.preventDefault();
+      e.stopPropagation();
+      closePicker();
+    }
+  });
+  el.addEventListener('mousedown', e => {
+    if (e.target.closest('select, input')) return;
+    e.preventDefault(); // (keeps typing in the value)
+    if (e.target.closest('.flt-del')) {
+      closePicker();
+      return removeFilter(key, viewId, ruleId);
+    }
+    const it = e.target.closest('.opt-item[data-opt]'), r = ruleOf(), p = propNow();
+    if (!it || !r || !p) return;
+    const ids = optionIds(p, r.value), id = it.dataset.opt;
+    save({ value: ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id] });
+    draw();
+  });
+
+  const outside = e => {
+    if (el.contains(e.target) || e.target.closest('#menu, .modal-back')) return;
+    if (e.target.closest(`.cv-fchip[data-rule="${CSS.escape(ruleId)}"]`)) closedRule = { id: ruleId, at: Date.now() };
+    closePicker();
+  };
+  addEventListener('mousedown', outside, true);
+  picker = { el, outside, done: flush };
+  draw();
+  const a = anchor.getBoundingClientRect();
+  el.style.left = Math.max(6, Math.min(a.left, innerWidth - el.offsetWidth - 6)) + 'px';
+  el.style.top = (a.bottom + 4 + 300 < innerHeight ? a.bottom + 4 : Math.max(6, a.top - 4 - 300)) + 'px';
 }
 
 // ---------- selection ----------
@@ -956,16 +1223,24 @@ function sorted(notes, view, schema) {
 
 const sortMark = (view, id) => (view.sort?.prop === id ? icon(view.sort.dir > 0 ? 'up' : 'down', 'vt-sort') : '');
 
+// The columns' widths: the view's (`widths`, dragged by the right edge of a column's header), else
+// their kind's. The table lays its columns out at those widths (`table-layout: fixed`), what doesn't
+// fit in a cell cut short; a last column takes the room left.
+const MIN_TITLE = 120, MIN_COL = 60;
+const colWidth = (view, p) => view.widths?.[p.id] ?? (p.type === 'title' ? 300 : p.type === 'checkbox' ? 100 : 170);
+
 function tableHtml(col, view, notes) {
   const props = col.schema.filter(p => !view.hidden?.includes(p.id));
-  const head = `<tr><th class="vt-title" data-head="title"><button class="vt-check" data-cv="select-all" title="Select all">${icon('check')}</button>${icon('text')}<span>Name</span>${sortMark(view, 'title')}</th>`
-    + props.map(p => `<th class="pt-${p.type}" data-head="${p.id}">${icon(TYPES[p.type][1])}<span>${esc(p.name)}</span>${sortMark(view, p.id)}</th>`).join('')
-    + `<th class="vt-addcol" data-cv="add-prop" title="Add a property">${icon('plus')}</th></tr>`;
+  const grip = id => `<span class="vt-rs" data-rs="${esc(id)}" title="Drag to resize the column (double-click: its usual width)"></span>`;
+  const cols = [TITLE, ...props].map(p => `<col data-col="${esc(p.id)}" style="width:${colWidth(view, p)}px">`).join('') + '<col style="width:40px"><col>';
+  const head = `<tr><th class="vt-title" data-head="title"><button class="vt-check" data-cv="select-all" title="Select all">${icon('check')}</button>${icon('text')}<span>Name</span>${sortMark(view, 'title')}${grip('title')}</th>`
+    + props.map(p => `<th class="pt-${p.type}" data-head="${p.id}">${icon(TYPES[p.type][1])}<span>${esc(p.name)}</span>${sortMark(view, p.id)}${grip(p.id)}</th>`).join('')
+    + `<th class="vt-addcol" data-cv="add-prop" title="Add a property">${icon('plus')}</th><th class="vt-end"></th></tr>`;
   const row = n => `<tr data-note="${n.id}">
       <td class="vt-title"><div class="vt-tcell"><button class="vt-check" data-cv="select" title="Select (Shift+click a row)">${icon('check')}</button>${icon(itemIcon(n))}<span class="vt-tt ${n.title ? '' : 'untitled'}" data-cv="edit-title">${esc(n.title || 'Untitled')}</span>
         <button class="vt-open" data-cv="open">Open</button></div></td>
-      ${props.map(p => `<td class="vt-cell pt-${p.type}" data-prop="${p.id}">${valueHtml(p, n.props?.[p.id])}</td>`).join('')}<td class="vt-fill"></td></tr>`;
-  return `<div class="vt-wrap"><table class="vt"><thead>${head}</thead><tbody>${notes.length ? sorted(notes, view, col.schema).map(row).join('') : ''}</tbody></table>
+      ${props.map(p => `<td class="vt-cell pt-${p.type}" data-prop="${p.id}">${valueHtml(p, n.props?.[p.id])}</td>`).join('')}<td class="vt-fill"></td><td class="vt-fill"></td></tr>`;
+  return `<div class="vt-wrap"><table class="vt"><colgroup>${cols}</colgroup><thead>${head}</thead><tbody>${notes.length ? sorted(notes, view, col.schema).map(row).join('') : ''}</tbody></table>
     <button class="vt-new" data-cv="new-row">${icon('plus')}New</button></div>`;
 }
 
@@ -1480,8 +1755,9 @@ function bindCollection(c) {
   });
 
   el.addEventListener('click', e => {
-    // (a card in edit mode doesn't open: its parts are edited as the button goes down, below)
-    if (e.target.closest('.bd-editing')) return;
+    // (a card in edit mode doesn't open: its parts are edited as the button goes down, below; the
+    // click that ends a column's resizing doesn't open its menu)
+    if (e.target.closest('.bd-editing, .vt-rs') || Date.now() - (c.resizedAt || 0) < 300) return;
     if (openBranchChip(e)) return;
     const key = keyOf(), col = S.getCollection(key), view = activeView(col, c);
     const tab = e.target.closest('.cv-tab');
@@ -1503,6 +1779,16 @@ function bindCollection(c) {
       case 'focus-mode': return setFocused(c, !c.focused);
       case 'search': return openSearch(c);
       case 'search-close': return closeSearch(c);
+      case 'filter': case 'filter-add': return filterMenu(c, r.left, r.bottom + 4);
+      case 'filter-rule': {
+        const rule = btn.dataset.rule;
+        if (closedRule?.id === rule && Date.now() - closedRule.at < 600) { closedRule = null; return; }
+        return filterEditor(btn, key, view.id, rule);
+      }
+      case 'filter-mode': return host.showMenu(r.left, r.bottom + 4, [
+        { label: `All of the filters${view.filterAny ? '' : '  ✓'}`, run: () => S.updateView(key, view.id, { filterAny: null }) },
+        { label: `Any of the filters${view.filterAny ? '  ✓' : ''}`, run: () => S.updateView(key, view.id, { filterAny: true }) },
+      ]);
       case 'new':
         if (view.type === 'table') return newRow(c);
         if (view.type === 'board') { const g = groupProp(col, view); return c.create(g?.options[0] ? { [g.id]: g.options[0].id } : {}); }
@@ -1574,6 +1860,53 @@ function bindCollection(c) {
   });
 
   el.addEventListener('mousedown', e => boxSelect(c, e));
+
+  // Table: a column's width is dragged by the right edge of its header (kept in the view, so on every
+  // device); a double click there gives it back its usual width. The column follows the pointer, and
+  // the view is written as it is let go.
+  el.addEventListener('pointerdown', e => {
+    const grip = e.button === 0 && e.target.closest('.vt-rs');
+    if (!grip) return;
+    const id = grip.dataset.rs, colTag = grip.closest('table').querySelector(`col[data-col="${CSS.escape(id)}"]`);
+    if (!colTag) return;
+    e.preventDefault(); // (no selection box, no text selected)
+    e.stopPropagation();
+    const x0 = e.clientX, w0 = Math.round(parseFloat(colTag.style.width) || grip.closest('th').offsetWidth);
+    const min = id === 'title' ? MIN_TITLE : MIN_COL;
+    let w = w0;
+    c.resizing = true;
+    grip.classList.add('on');
+    document.body.classList.add('col-resizing');
+    grip.setPointerCapture(e.pointerId);
+    const move = ev => {
+      w = Math.max(min, Math.round(w0 + ev.clientX - x0));
+      colTag.style.width = w + 'px';
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      grip.classList.remove('on');
+      document.body.classList.remove('col-resizing');
+      c.resizing = false;
+      c.resizedAt = Date.now();
+      const key = keyOf(), view = activeView(S.getCollection(key), c);
+      if (w !== w0) S.updateView(key, view.id, { widths: { ...view.widths, [id]: w } });
+      else if (c.dirty) paint(c);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  });
+  el.addEventListener('dblclick', e => {
+    const grip = e.target.closest('.vt-rs');
+    if (!grip) return;
+    const key = keyOf(), view = activeView(S.getCollection(key), c), id = grip.dataset.rs;
+    if (view.widths?.[id] == null) return;
+    const rest = { ...view.widths };
+    delete rest[id];
+    S.updateView(key, view.id, { widths: Object.keys(rest).length ? rest : null });
+  });
   // A card in edit mode: its title or a property is edited where it is, as the button goes down (what
   // was being typed on it is saved then, drawing the card again, and the click would be lost)
   el.addEventListener('mousedown', e => {
@@ -1854,19 +2187,25 @@ function newMenu(c, btn, x, y) {
 function typeTitle(c, n) {
   if (!n) return;
   const done = (how, text) => {
+    if (c.keep === n.id) c.keep = null;
     if (!S.getNote(n.id)) return repaintViews();
     if (how === 'escape' || !text) return S.deleteForever(n.id);
     S.renameNote(n.id, text);
     if (how === 'enter') addBelow(c, n.id);
   };
-  const at = CSS.escape(n.id);
+  const at = CSS.escape(n.id), sel = `.bd-card[data-note="${at}"], .gl-tile[data-note="${at}"], tr[data-note="${at}"], .nt-row[data-note="${at}"]`;
+  // (one the view's filters or search leave out shows while its title is typed: see paint)
+  if (!c.el.querySelector(sel) && S.getNote(n.id)) {
+    c.keep = n.id;
+    paint(c);
+  }
   const card = c.el.querySelector(`.bd-card[data-note="${at}"], .gl-tile[data-note="${at}"]`);
   if (card) return renameCard(card, n.id, done);
   const cell = c.el.querySelector(`tr[data-note="${at}"] .vt-tt, .nt-row[data-note="${at}"] .nt-title`);
   if (cell) {
     cell.closest('.nt-row')?.setAttribute('draggable', 'false');
     editTitle(cell, n.id, done);
-  }
+  } else if (c.keep === n.id) c.keep = null;
 }
 
 // A new item right after `id`, in its column on a board.

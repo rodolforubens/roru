@@ -20,7 +20,10 @@
 // which its items fill in (`props`: property id -> value), and views ({ id, type: 'list' | 'table' |
 // 'board' | 'gallery' | 'canvas', name, sort, hidden, groupBy, pinned, stretch, preview
 // ('small' | 'large': a board's cards show the start of the item's text), size ('small' | 'large',
-// else medium: a gallery's tiles), aspect (they keep each picture's shape instead of squares) }) to show them.
+// else medium: a gallery's tiles), aspect (they keep each picture's shape instead of squares),
+// widths (a table's columns: property id or 'title' -> px), filters ([{ id, prop (a property id or
+// 'title'), op, value }]: the items shown, see "filters" in views.js), filterAny (any of the filters
+// is enough, else all of them) }) to show them.
 // A canvas view also has `nodes` ({ id, note (an item's id) or text (canvas only), shape: 'box' |
 // 'sticky' | 'image' | 'ellipse' | 'diamond' | 'text', color, x, y, w, h }, the last ones on top;
 // an item can have several), `edges` (arrows: { id, from, to (node ids), label, ends: 'both' |
@@ -32,11 +35,11 @@
 // A deleted note goes to the trash with what is inside it: it gets `trashed` (when), and it and the
 // notes inside it leave every list (getNote, childrenOf…) until it is restored or deleted for good
 // (see "The trash" below).
-import { desktop, invoke, convertFileSrc } from './platform.js?v=d171e25';
-import { db, currentUser } from './account.js?v=d171e25';
-import { createMirror, clone, reportStatus } from './mirror.js?v=d171e25';
-import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=d171e25';
-import { noteSchema, fitToSchema } from './editor.js?v=d171e25';
+import { desktop, invoke, convertFileSrc } from './platform.js?v=6f42fe7';
+import { db, currentUser } from './account.js?v=6f42fe7';
+import { createMirror, clone, reportStatus } from './mirror.js?v=6f42fe7';
+import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=6f42fe7';
+import { noteSchema, fitToSchema } from './editor.js?v=6f42fe7';
 
 const SAVE_DELAY = 300; // ms after the last edit (files on this computer)
 
@@ -697,7 +700,15 @@ export function setPropertyType(key, id, type) {
   }
   p.type = type;
   if (!hasOptions(type)) delete p.options;
+  // (the views' filters of it were made for the old type)
+  for (const v of getCollection(key).views) dropFilters(v, id);
   changed();
+}
+
+function dropFilters(v, propId) {
+  if (!v.filters) return;
+  v.filters = v.filters.filter(r => r.prop !== propId);
+  if (!v.filters.length) { delete v.filters; delete v.filterAny; }
 }
 
 export function deleteProperty(key, id) {
@@ -707,6 +718,8 @@ export function deleteProperty(key, id) {
     if (v.sort?.prop === id) delete v.sort;
     if (v.groupBy === id) delete v.groupBy;
     if (v.hidden) v.hidden = v.hidden.filter(x => x !== id);
+    if (v.widths) delete v.widths[id];
+    dropFilters(v, id);
   }
   for (const n of membersOf(key)) if (n.props) delete n.props[id];
   changed();
