@@ -11,8 +11,8 @@
 // copy hides the item. Delete deletes what is selected (items to the trash, after a prompt), and F
 // frames it. The wheel zooms it (Ctrl + wheel moves it, or the other way around), a pinch too.
 // Where the canvas is looked at (moved and zoomed) is kept on this device only.
-import * as S from './notes-store.js?v=6f42fe7';
-import { esc, icon, store, glider, plural } from './util.js?v=6f42fe7';
+import * as S from './notes-store.js?v=5acc229';
+import { esc, icon, store, glider, plural } from './util.js?v=5acc229';
 
 const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
 const clone = v => JSON.parse(JSON.stringify(v ?? null));
@@ -1129,6 +1129,7 @@ export function mountCanvas(body, c, { key, view, items, host, repaint, focus = 
         '-', ...common, '-',
         // (canvas-only elements aren't hidden: they are deleted)
         ...(anyItem ? [{ label: allItems ? 'Hide from the canvas' : 'Hide the items from the canvas', run: () => removeNodes(sel.filter(n => n.note).map(n => n.id)) }] : []),
+        ...host.moveToTopItems([...new Set(sel.map(n => n.note).filter(Boolean))]),
         { label: deleteLabel(ids), danger: true, run: () => deleteNodes(ids) },
       ]);
     }
@@ -1146,6 +1147,7 @@ export function mountCanvas(body, c, { key, view, items, host, repaint, focus = 
       ...(item ? [
         ...(count > 1 ? [{ label: 'Hide this copy', run: () => removeNodes([id]) }] : []),
         { label: count > 1 ? 'Hide from the canvas (all copies)' : 'Hide from the canvas', run: () => hideItem(item.id) },
+        ...host.moveToTopItems([item.id]),
         { label: 'Delete item…', danger: true, run: () => deleteNodes([id]) },
       ] : [{ label: 'Delete', danger: true, run: () => removeNodes([id]) }]),
     ]);
@@ -1176,6 +1178,8 @@ export function mountCanvas(body, c, { key, view, items, host, repaint, focus = 
       '-',
       count ? { label: 'Hide from the canvas', run: () => hideItem(itemId) } : { label: 'Show on the canvas', run: () => addCopy(itemId) },
       { label: 'Add a copy to the canvas', run: () => addCopy(itemId) },
+      '-',
+      ...host.moveToTopItems([itemId]),
     ]);
   }
 

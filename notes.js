@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=6f42fe7';
-import * as G from './git.js?v=6f42fe7';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=6f42fe7';
-import { openImageViewer, copyImage } from './image-viewer.js?v=6f42fe7';
-import { pickEmoji } from './emoji.js?v=6f42fe7';
-import { toMarkdown } from './markdown.js?v=6f42fe7';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=6f42fe7';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=6f42fe7';
-import { importNotion } from './notion-import.js?v=6f42fe7';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=6f42fe7';
-import { desktop, invoke, isMobile } from './platform.js?v=6f42fe7';
+import * as S from './notes-store.js?v=5acc229';
+import * as G from './git.js?v=5acc229';
+import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=5acc229';
+import { openImageViewer, copyImage } from './image-viewer.js?v=5acc229';
+import { pickEmoji } from './emoji.js?v=5acc229';
+import { toMarkdown } from './markdown.js?v=5acc229';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=5acc229';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=5acc229';
+import { importNotion } from './notion-import.js?v=5acc229';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=5acc229';
+import { desktop, invoke, isMobile } from './platform.js?v=5acc229';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -45,7 +45,7 @@ export async function initNotesUi(h) {
     mountTree: (el, space, opts) => mountTree(el, space, { sidebar: false, ...opts }),
     noteMenu: id => noteMenuItems(id),
     openInMenu: openInItems,
-    deleteNotes,
+    deleteNotes, moveToTopItems,
     folders: h.folders, reveal: h.reveal, gitChanged: h.gitChanged, preview: previewOf,
     peek: (id, mode) => openNote(id, mode),
     homeItems: (id, view) => homeItems(id, view),
@@ -502,6 +502,7 @@ export function noteMenuItems(id, ctx = 'list') {
       ...(S.databasesOf(id).length ? [{ label: `Full-width databases${S.wideViewsOf(id) ? '  ✓' : ''}`, run: () => S.setWideViews(id, !S.wideViewsOf(id)) }] : []),
       { label: 'Import from Notion here…', run: () => importFromNotion(n.space, id) },
     ]),
+    ...moveToTopItems([id]),
     ...(n.parent && !S.isDatabase(n.parent) ? [] : [{ label: 'Move to…', run: () => moveToSpace(id) }]),
     '-',
     ...(db ? [] : [{ label: 'Add an image…', run: () => pickImages(files => addImagesTo(id, files)) }]),
@@ -549,6 +550,24 @@ function openInItems(id) {
     '-',
     ...Object.entries(OPEN_IN).map(([mode, name]) => ({ label: name + check(own === mode), run: () => S.setOpenIn(id, mode) })),
   ];
+}
+
+// "Move to the top of …": takes notes (with what is inside them) out of the page or database they are
+// in, to the top of their space's notes; nothing for notes already there. The text of the page they
+// were in keeps its links to them.
+function moveToTopItems(ids) {
+  const n = ids.map(S.getNote).find(x => x?.parent);
+  if (!n) return [];
+  const where = host.spaceName(n.space);
+  return [{
+    label: `Move to the top of ${where}`,
+    run: () => {
+      const moved = S.moveToTop(ids);
+      if (!moved.length) return;
+      const change = S.tagLast({});
+      host.toast(`Moved ${named(moved)} to the top of ${where}`, 'ok', '', { label: 'Undo', run: () => S.undo(change) });
+    },
+  }];
 }
 
 // Moves a note (with what is inside it) to the top of another space's notes.

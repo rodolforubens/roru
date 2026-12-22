@@ -35,11 +35,11 @@
 // A deleted note goes to the trash with what is inside it: it gets `trashed` (when), and it and the
 // notes inside it leave every list (getNote, childrenOf…) until it is restored or deleted for good
 // (see "The trash" below).
-import { desktop, invoke, convertFileSrc } from './platform.js?v=6f42fe7';
-import { db, currentUser } from './account.js?v=6f42fe7';
-import { createMirror, clone, reportStatus } from './mirror.js?v=6f42fe7';
-import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=6f42fe7';
-import { noteSchema, fitToSchema } from './editor.js?v=6f42fe7';
+import { desktop, invoke, convertFileSrc } from './platform.js?v=5acc229';
+import { db, currentUser } from './account.js?v=5acc229';
+import { createMirror, clone, reportStatus } from './mirror.js?v=5acc229';
+import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=5acc229';
+import { noteSchema, fitToSchema } from './editor.js?v=5acc229';
 
 const SAVE_DELAY = 300; // ms after the last edit (files on this computer)
 
@@ -512,6 +512,20 @@ export function moveNote(id, parent, before = null) {
   siblings.forEach((s, k) => (s.order = k));
   changed([id]);
   return true;
+}
+
+// Moves notes out of the page or database they are in, to the end of the top of their space; returns
+// the moved ids. Like in moveToSpace, an item's values stay behind (an undo brings them back).
+export function moveToTop(ids) {
+  const moved = ids.map(getNote).filter(n => n?.parent);
+  for (const n of moved) {
+    const top = childrenOf(n.space, null);
+    if (isDatabase(n.parent)) delete n.props;
+    n.parent = null;
+    n.order = top.length ? top[top.length - 1].order + 1 : 0;
+  }
+  if (moved.length) changed(moved.map(n => n.id));
+  return moved.map(n => n.id);
 }
 
 // Moves a note, with everything inside it (what is in the trash too), to the top of another space;

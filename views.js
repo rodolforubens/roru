@@ -4,20 +4,21 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=6f42fe7';
-import * as G from './git.js?v=6f42fe7';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=6f42fe7';
-import { desktop, isMobile } from './platform.js?v=6f42fe7';
-import { localPath, sharedPath } from './projects.js?v=6f42fe7';
-import { pickEmoji } from './emoji.js?v=6f42fe7';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=6f42fe7';
+import * as S from './notes-store.js?v=5acc229';
+import * as G from './git.js?v=5acc229';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=5acc229';
+import { desktop, isMobile } from './platform.js?v=5acc229';
+import { localPath, sharedPath } from './projects.js?v=5acc229';
+import { pickEmoji } from './emoji.js?v=5acc229';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=5acc229';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
 // Callbacks into the notes UI (see initViews).
 let host = null;
 
-// `h`: { mountTree(el, space, { parent, open }), noteMenu(id), deleteNotes(ids), folders() (of the
+// `h`: { mountTree(el, space, { parent, open }), noteMenu(id), deleteNotes(ids),
+// moveToTopItems(ids) (the menu item that takes notes to the top of their space), folders() (of the
 // current space), reveal({ kind: 'branch', id, repo }), gitChanged(repo), preview(id) (a page's first
 // picture and the start of its text), peek(id, mode) (opens a note in a side or center peek),
 // homeItems(database, view) (the menu items that show a view on the project's dashboard), showMenu,
@@ -1169,6 +1170,7 @@ function bulkMenu(c, x, y) {
     { label: `Open ${ids.length} notes in tabs`, run: () => ids.forEach(id => c.open(id, { ctrlKey: true }, 'table')) },
     { label: 'Clear the selection', run: () => select(c, []) },
     '-',
+    ...host.moveToTopItems(ids),
     { label: `Delete ${ids.length} notes…`, danger: true, run: () => host.deleteNotes(ids) },
   ]);
 }
