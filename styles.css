@@ -1902,7 +1902,7 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
 .vt tr:hover .vt-check, .vt th:hover .vt-check, .cv.has-sel .vt-check { visibility: visible; }
 .vt tr.selected .vt-check, .vt-check.on { visibility: visible; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-/* a link shown as a card in a page's text (a YouTube video, a post on X) */
+/* a link shown as a card in a page's text (a YouTube video, a post on X or Instagram) */
 .note-prose .embed-block { margin: 14px 0; line-height: 1.4; white-space: normal; cursor: default; user-select: none; }
 .note-prose.ProseMirror-focused .embed-block.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .eb-frame { display: block; width: 100%; border: none; border-radius: 8px; background: var(--bg-2); }
@@ -1910,7 +1910,9 @@ html.mobile .gl-large { --gs: 240px; --gh: 200px; }
 .embed-block.eb-short { max-width: 340px; }
 .eb-short .eb-frame.eb-youtube { aspect-ratio: 9 / 16; }
 .embed-block.eb-tweet { max-width: 550px; }
+.embed-block.eb-instagram { max-width: 400px; }
 .eb-frame.eb-tweet { height: 340px; background: none; } /* until it says how tall it is */
+.eb-frame.eb-instagram { height: 640px; background: #fff; box-shadow: 0 0 0 1px var(--border); } /* (the same; Instagram's cards are always light) */
 .eb-foot { display: flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 12.5px; color: var(--text-3); }
 .note-prose .eb-src {
   display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 5px; margin-left: -5px; border-radius: 5px;

@@ -1,9 +1,9 @@
 // The rich text editor of the notes (TipTap, bundled in vendor/tiptap.js): text, headings, lists,
 // to-do lists, quotes, code blocks, links, images, tables, database blocks and cards of links (a
-// YouTube video, a post on X), with Markdown-like shortcuts ("# ", "- ", "[] "...), a "/" menu to
+// YouTube video, a post on X or Instagram), with Markdown-like shortcuts ("# ", "- ", "[] "...), a "/" menu to
 // change or insert blocks, and "@" mentions of notes, files, commits and branches.
-import { Editor, Extension, Node, StarterKit, TaskList, TaskItem, Placeholder, Mention, Image, TableKit, Markdown, Suggestion, Plugin, PluginKey, Decoration, DecorationSet, Collaboration, getSchema } from './vendor/tiptap.js?v=5acc229';
-import { esc, icon } from './util.js?v=5acc229';
+import { Editor, Extension, Node, StarterKit, TaskList, TaskItem, Placeholder, Mention, Image, TableKit, Markdown, Suggestion, Plugin, PluginKey, Decoration, DecorationSet, Collaboration, getSchema } from './vendor/tiptap.js?v=69f63c0';
+import { esc, icon } from './util.js?v=69f63c0';
 
 // The blocks and marks of a note's content. With a Yjs document (`opts.ydoc`) the undo history is
 // the collaboration's own.
@@ -57,7 +57,7 @@ function DatabaseNode(opts) {
   });
 }
 
-// ---------- cards of links: a YouTube video, a post on X ----------
+// ---------- cards of links: a YouTube video, a post on X or Instagram ----------
 
 // Seconds from a YouTube time ("90", "90s", "1m30s", "1h2m").
 const seconds = t => {
@@ -67,8 +67,8 @@ const seconds = t => {
   return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
 };
 
-// What a link shows as a card, or null when it has none: { kind ('youtube' or 'tweet'), label (the
-// site), src (the address of its frame), short (a YouTube Short, upright), thumb (a picture of it) }.
+// What a link shows as a card, or null when it has none: { kind ('youtube', 'tweet' or
+// 'instagram'), label (the site), icon, src (the address of its frame), short (a YouTube Short, upright), thumb (a picture of it) }.
 export function embedOf(url) {
   let u;
   try { u = new URL(String(url || '').trim()); } catch { return null; }
@@ -81,7 +81,7 @@ export function embedOf(url) {
     if (!/^[\w-]{11}$/.test(id || '')) return null;
     const start = seconds(u.searchParams.get('t') || u.searchParams.get('start'));
     return {
-      kind: 'youtube', label: 'YouTube', short: path?.[1] === 'shorts',
+      kind: 'youtube', label: 'YouTube', icon: 'youtube', short: path?.[1] === 'shorts',
       src: `https://www.youtube-nocookie.com/embed/${id}?rel=0${start ? `&start=${start}` : ''}`,
       thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     };
@@ -90,21 +90,31 @@ export function embedOf(url) {
     const m = u.pathname.match(/^\/(?:\w+|i\/web|i)\/status(?:es)?\/(\d+)/);
     if (!m) return null;
     const theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    return { kind: 'tweet', label: 'X', src: `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}&dnt=true&theme=${theme}` };
+    return { kind: 'tweet', label: 'X', icon: 'xLogo', src: `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}&dnt=true&theme=${theme}` };
+  }
+  if (host === 'instagram.com') {
+    // (a post, a reel or a video, also in the address of its author's profile; a "share" link doesn't say which)
+    const m = u.pathname.match(/^\/(?:(?!share\/)[\w.]+\/)?(p|reels?|tv)\/(?!audio\/)([\w-]{5,})(?:\/|$)/);
+    if (!m) return null;
+    const type = m[1] === 'reels' ? 'reel' : m[1];
+    return { kind: 'instagram', label: 'Instagram', icon: 'instagram', src: `https://www.instagram.com/${type}/${m[2]}/embed/captioned/` };
   }
   return null;
 }
 
-// A post on X sizes its frame through messages it sends to the page.
+// Posts on X and Instagram size their frame through messages they send to the page.
 if (typeof window !== 'undefined') {
   window.addEventListener('message', e => {
-    if (e.origin !== 'https://platform.twitter.com') return;
+    const kind = { 'https://platform.twitter.com': 'tweet', 'https://www.instagram.com': 'instagram' }[e.origin];
+    if (!kind) return;
     let data = e.data;
     try { if (typeof data === 'string') data = JSON.parse(data); } catch { return; }
     const msg = data?.['twttr.embed'];
-    const height = msg?.method === 'twttr.private.resize' && Math.ceil(msg.params?.[0]?.height || 0);
+    const said = kind === 'instagram' ? data?.type === 'MEASURE' && data.details?.height
+      : msg?.method === 'twttr.private.resize' && msg.params?.[0]?.height;
+    const height = Math.ceil(said || 0);
     if (!height) return;
-    for (const f of document.querySelectorAll('iframe.eb-tweet')) {
+    for (const f of document.querySelectorAll(`iframe.eb-${kind}`)) {
       if (f.contentWindow === e.source) f.style.height = `${height}px`;
     }
   });
@@ -141,7 +151,7 @@ function EmbedNode(opts) {
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
             referrerpolicy="strict-origin-when-cross-origin"></iframe>` : ''}
           <div class="eb-foot">
-            <a class="eb-src" href="${esc(url)}" title="${esc(url)}">${icon(e?.kind === 'tweet' ? 'xLogo' : e ? 'youtube' : 'link')}<span>${esc(shown)}</span></a>
+            <a class="eb-src" href="${esc(url)}" title="${esc(url)}">${icon(e?.icon || 'link')}<span>${esc(shown)}</span></a>
             <button class="eb-btn" data-eb="link" title="Show as a link">${icon('link')}</button>
             <button class="eb-btn" data-eb="remove" title="Remove">${icon('trash')}</button>
           </div>`;
@@ -442,7 +452,7 @@ export function createEditor(el, opts) {
         return true;
       },
       // Pictures pasted or dropped in are uploaded and put in the text. A link that can show as a
-      // card (YouTube, X) goes in as a link, with a menu under it that offers the card.
+      // card (YouTube, X, Instagram) goes in as a link, with a menu under it that offers the card.
       handlePaste: (view, event) => {
         const files = opts.uploadImage ? imageFiles(event.clipboardData?.files) : [];
         if (files.length) {
@@ -490,7 +500,7 @@ function cardOffer(getEditor) {
   };
   const paint = () => {
     const e = embedOf(o.url);
-    const items = [{ label: 'Dismiss', icon: 'close' }, { label: 'Show as a card', icon: e.kind === 'tweet' ? 'xLogo' : 'youtube', hint: e.label }];
+    const items = [{ label: 'Dismiss', icon: 'close' }, { label: 'Show as a card', icon: e.icon, hint: e.label }];
     o.el.innerHTML = items.map((it, i) => `<div class="sg-item ${i === o.index ? 'on' : ''}" data-i="${i}">${icon(it.icon)}<span class="sg-label">${esc(it.label)}</span>${it.hint ? `<span class="sg-detail">${esc(it.hint)}</span>` : ''}</div>`).join('');
   };
   const pick = i => {
