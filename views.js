@@ -4,13 +4,13 @@
 // anywhere, see canvas.js). Also the properties
 // block of an item's page, which shares the value editors with the table.
 // A Branch property links a note to a branch of one of the space's repositories (notes as tasks).
-import * as S from './notes-store.js?v=69f63c0';
-import * as G from './git.js?v=69f63c0';
-import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=69f63c0';
-import { desktop, isMobile } from './platform.js?v=69f63c0';
-import { localPath, sharedPath } from './projects.js?v=69f63c0';
-import { pickEmoji } from './emoji.js?v=69f63c0';
-import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=69f63c0';
+import * as S from './notes-store.js?v=cd4e3a6';
+import * as G from './git.js?v=cd4e3a6';
+import { esc, icon, folderName, store, putBack, isSettling } from './util.js?v=cd4e3a6';
+import { desktop, isMobile } from './platform.js?v=cd4e3a6';
+import { localPath, sharedPath } from './projects.js?v=cd4e3a6';
+import { pickEmoji } from './emoji.js?v=cd4e3a6';
+import { mountCanvas, canvasMenuItems, canvasNew } from './canvas.js?v=cd4e3a6';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -21,7 +21,7 @@ let host = null;
 // moveToTopItems(ids) (the menu item that takes notes to the top of their space), folders() (of the
 // current space), reveal({ kind: 'branch', id, repo }), gitChanged(repo), preview(id) (a page's first
 // picture and the start of its text), peek(id, mode) (opens a note in a side or center peek),
-// homeItems(database, view) (the menu items that show a view on the project's dashboard), showMenu,
+// addImage(id, file) and addText(id, text) (what is pasted as an item), homeItems(database, view) (the menu items that show a view on the project's dashboard), showMenu,
 // modal, confirmBox, toast }.
 export function initViews(h) {
   host = h;
@@ -88,6 +88,31 @@ async function addPictures(c, files) {
     } catch (err) {
       host.toast('Could not add the image', 'error', String(err.message || err));
     }
+  }
+}
+
+// What is in the clipboard as a gallery's new item ("Paste" on its last tile): a picture, or else a text
+// or a link (see addText in notes.js). A text copied with a picture of itself (from a spreadsheet or a
+// text processor) goes in as text.
+async function pasteItem(c) {
+  if (!navigator.clipboard?.read) return host.toast('The clipboard can\'t be read here', 'error', 'Paste pictures with Ctrl+V instead');
+  let file = null, text = '';
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const type = it.types.find(t => t.startsWith('image/'));
+      if (type && !file) file = new File([await it.getType(type)], `image.${type.slice(6).split('+')[0]}`, { type });
+      if (!text && it.types.includes('text/plain')) text = (await (await it.getType('text/plain')).text()).trim();
+    }
+  } catch (err) {
+    return host.toast('Could not read the clipboard', 'error', err.name === 'NotAllowedError' ? 'The access to it was not allowed' : String(err.message || err));
+  }
+  if (file && (!text || /^https?:\/\/\S+$/i.test(text))) return addPictures(c, [file]);
+  if (!text) return host.toast('Nothing in the clipboard to add', 'info', 'Copy a picture, a link or a text first (files: drop them here, or Ctrl+V)');
+  const item = S.createNote({ space: c.space, parent: c.parent, props: newValues(c) });
+  try {
+    await host.addText(item.id, text);
+  } catch (err) {
+    host.toast('Could not add the text', 'error', String(err.message || err));
   }
 }
 
@@ -1429,7 +1454,9 @@ function galleryHtml(view, notes) {
       <button class="cv-btn bd-edit" data-cv="rename-card" title="Rename">${icon('pencil')}</button></div>`;
   // (the last thing in the rows of 'aspect' takes the room left in the last one, so its tiles keep their size)
   return `<div class="gl gl-${sizeOf(view)} ${view.aspect ? 'gl-aspect' : ''}">${notes.map(tile).join('')}
-    <button class="gl-new" data-cv="new-tile" title="Add an item (right-click: a database; or paste or drop pictures here)"><span class="gl-pic">${icon('plus')}<span>New</span></span></button><i class="gl-fill"></i></div>`;
+    <div class="gl-new"><div class="gl-pic">
+      <button data-cv="new-tile" title="Add an item (right-click: a database; or paste or drop pictures here)">${icon('plus')}<span>New</span></button>
+      <button data-cv="paste-tile" title="Add an item from the clipboard: a picture, a link or a text">${icon('paste')}<span>Paste</span></button></div></div><i class="gl-fill"></i></div>`;
 }
 
 // The tiles' pictures, as each page is read; a picture's shape is known when it has loaded.
@@ -1801,6 +1828,7 @@ function bindCollection(c) {
       case 'rename-card': return btn.closest('.bd-card') ? editCard(c, id) : renameCard(btn.closest(CARD), id);
       // (the tile after a gallery's last one: an item whose title is typed on its tile)
       case 'new-tile': return newRow(c);
+      case 'paste-tile': return pasteItem(c);
       // (a column's buttons make a card that doesn't open: its title is typed on it)
       case 'new-in': { const g = groupProp(col, view); return typeTitle(c, c.create(colEl.dataset.group ? { [g.id]: colEl.dataset.group } : {}, 'none')); }
       // the "+" of a column's header: a card at the top of the column
@@ -1921,7 +1949,7 @@ function bindCollection(c) {
   // The context menu of a selected note acts on the whole selection; on another note, on that one.
   // On a "New" button, it offers a database as the new item (right inside this one) instead of a page.
   el.addEventListener('contextmenu', e => {
-    const newBtn = e.target.closest('[data-cv="new"], [data-cv="new-in"], [data-cv="new-top"], [data-cv="new-row"], [data-cv="new-tile"]');
+    const newBtn = e.target.closest('[data-cv="new"], [data-cv="new-in"], [data-cv="new-top"], [data-cv="new-row"], .gl-new [data-cv]');
     if (newBtn && !e.target.closest('.cvs')) {
       e.preventDefault();
       return newMenu(c, newBtn, e.clientX, e.clientY);
@@ -2178,6 +2206,7 @@ function newMenu(c, btn, x, y) {
   };
   host.showMenu(x, y, [
     { label: 'New page', run: () => place(c.create(props, open)) },
+    ...(btn.closest('.gl-new') ? [{ label: 'Paste from the clipboard', run: () => pasteItem(c) }] : []),
     '-',
     ...VIEW_KINDS.map(t => ({ label: `New database: ${VIEWS[t][0].toLowerCase()}`, run: () => place(c.createDatabase?.(t, props, open)) })),
   ]);

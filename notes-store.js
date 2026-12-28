@@ -35,11 +35,11 @@
 // A deleted note goes to the trash with what is inside it: it gets `trashed` (when), and it and the
 // notes inside it leave every list (getNote, childrenOf…) until it is restored or deleted for good
 // (see "The trash" below).
-import { desktop, invoke, convertFileSrc } from './platform.js?v=69f63c0';
-import { db, currentUser } from './account.js?v=69f63c0';
-import { createMirror, clone, reportStatus } from './mirror.js?v=69f63c0';
-import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=69f63c0';
-import { noteSchema, fitToSchema } from './editor.js?v=69f63c0';
+import { desktop, invoke, convertFileSrc } from './platform.js?v=cd4e3a6';
+import { db, currentUser } from './account.js?v=cd4e3a6';
+import { createMirror, clone, reportStatus } from './mirror.js?v=cd4e3a6';
+import { Y, updateYFragment, yDocToProsemirrorJSON } from './vendor/tiptap.js?v=cd4e3a6';
+import { noteSchema, fitToSchema } from './editor.js?v=cd4e3a6';
 
 const SAVE_DELAY = 300; // ms after the last edit (files on this computer)
 

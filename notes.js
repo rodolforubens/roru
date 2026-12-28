@@ -5,17 +5,17 @@
 // below as it was. Pages nest in other pages through their text (a link to the nested page, or a
 // database block); databases show in the tree as one item. Tabs and spaces belong to app.js (see
 // initNotesUi); the table, board and canvas views and the properties are in views.js (and canvas.js).
-import * as S from './notes-store.js?v=69f63c0';
-import * as G from './git.js?v=69f63c0';
-import { createEditor, pickImages, addImages, embedOf, imagesOf, imageMenuItems } from './editor.js?v=69f63c0';
-import { openImageViewer, copyImage } from './image-viewer.js?v=69f63c0';
-import { pickEmoji } from './emoji.js?v=69f63c0';
-import { toMarkdown } from './markdown.js?v=69f63c0';
-import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=69f63c0';
-import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=69f63c0';
-import { importNotion } from './notion-import.js?v=69f63c0';
-import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=69f63c0';
-import { desktop, invoke, isMobile } from './platform.js?v=69f63c0';
+import * as S from './notes-store.js?v=cd4e3a6';
+import * as G from './git.js?v=cd4e3a6';
+import { createEditor, pickImages, addImages, embedOf, parseMarkdown, imagesOf, imageMenuItems } from './editor.js?v=cd4e3a6';
+import { openImageViewer, copyImage } from './image-viewer.js?v=cd4e3a6';
+import { pickEmoji } from './emoji.js?v=cd4e3a6';
+import { toMarkdown } from './markdown.js?v=cd4e3a6';
+import { sharedPath, getProject, homeOf, setHome, homeHeightOf, setHomeHeight } from './projects.js?v=cd4e3a6';
+import { initViews, renderCollection, renderProps, repaintViews, repaintItem, valueText, createBranchFor, addView, focusedDb, VIEW_KINDS, viewName } from './views.js?v=cd4e3a6';
+import { importNotion } from './notion-import.js?v=cd4e3a6';
+import { esc, icon, store, folderName, plural, debounce, shrinkImage, fmtRelative, fmtSize, rememberScroll } from './util.js?v=cd4e3a6';
+import { desktop, invoke, isMobile } from './platform.js?v=cd4e3a6';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const tauri = window.__TAURI__;
@@ -55,6 +55,7 @@ export async function initNotesUi(h) {
       await appendToText(id, { type: 'paragraph', content: [{ type: 'image', attrs: { src, alt: file.name.replace(/\.[^.]+$/, '') } }] });
       return src;
     },
+    addText,
     showMenu: h.showMenu, modal: h.modal, confirmBox: h.confirmBox, toast: h.toast,
   });
   await S.initNotes();
@@ -166,6 +167,31 @@ async function appendToText(id, node) {
   const end = content.length && content[content.length - 1].type === 'paragraph' && !content[content.length - 1].content?.length ? content.length - 1 : content.length;
   content.splice(end, 0, node);
   S.saveContent(id, { ...doc, content });
+}
+
+// Fills a new page with a pasted text: a link is its title and its text (as a card when it can be one,
+// or the picture it points at); of any other text, the first line is the title and the rest its text,
+// read as Markdown.
+async function addText(id, text) {
+  let title, content;
+  if (/^https?:\/\/\S+$/i.test(text)) {
+    const picture = /^[^?#]+\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(text);
+    title = picture ? '' : text.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+    content = embedOf(text) ? [{ type: 'embed', attrs: { url: text } }]
+      : [{ type: 'paragraph', content: [picture ? { type: 'image', attrs: { src: text, alt: '' } }
+        : { type: 'text', text, marks: [{ type: 'link', attrs: { href: text } }] }] }];
+  } else {
+    const [first, ...rest] = text.split(/\r?\n/), line = first.replace(/^#+\s+/, '').trim();
+    // (a long first line is a paragraph: the title is only its start)
+    const long = line.length > 120;
+    title = long ? `${line.slice(0, 80).trimEnd()}…` : line;
+    const body = (long ? text : rest.join('\n')).trim();
+    content = body ? parseMarkdown(body).content || [] : [];
+  }
+  if (title) S.renameNote(id, title);
+  if (!content.length) return;
+  await S.loadContent(id);
+  S.saveContent(id, { type: 'doc', content });
 }
 
 // ---------- pictures ----------

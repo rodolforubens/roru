@@ -4,10 +4,10 @@
 // the phone's back button, through the browser history) and has the screen's menu, and the bar at
 // the bottom goes home, searches and makes a new page, with undo and redo over its Home button (a
 // phone has no Ctrl+Z). Home lists the recent notes, the projects and Home's notes.
-import * as S from './notes-store.js?v=69f63c0';
-import * as P from './projects.js?v=69f63c0';
-import { isMobile, onMobileChange } from './platform.js?v=69f63c0';
-import { esc, icon, store } from './util.js?v=69f63c0';
+import * as S from './notes-store.js?v=cd4e3a6';
+import * as P from './projects.js?v=cd4e3a6';
+import { isMobile, onMobileChange } from './platform.js?v=cd4e3a6';
+import { esc, icon, store } from './util.js?v=cd4e3a6';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
